@@ -1,0 +1,14 @@
+# Windows, CPython 3.8 x86. Access ODBC y DAO se instalan aparte.
+pywin32==306
+pyodbc==4.0.39
+openpyxl==3.1.5
+odfpy==1.4.1
+customtkinter==5.2.2
+requests==2.32.4
+dbf==0.99.11
+numpy==1.24.4
+pandas==2.0.3
+
+# Compilacion de ejecutables
+pyinstaller==5.13.2
+setuptools<76

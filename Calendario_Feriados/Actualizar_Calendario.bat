@@ -4,13 +4,14 @@ setlocal EnableExtensions DisableDelayedExpansion
 rem ==========================================================
 rem CALENDARIO ACCESS - EJECUCION AUTOMATICA / PROGRAMADA
 rem Guardar este BAT, el PY y el INI en la misma carpeta.
-rem Cambiar PYTHON_EXE para utilizar el interprete con pyodbc y requests.
+rem Usar el entorno compartido si esta instalado.
 rem ==========================================================
 
 set "CARPETA=%~dp0"
 set "SCRIPT=%CARPETA%Actualizar_Calendario.py"
 set "INI=%CARPETA%Configuracion_Calendario.ini"
 set "PYTHON_EXE=C:\Users\ADMIN\AppData\Local\Programs\Python\Python314\python.exe"
+if exist "%CARPETA%..\.venv_38_32\Scripts\python.exe" set "PYTHON_EXE=%CARPETA%..\.venv_38_32\Scripts\python.exe"
 set "LOGDIR=%CARPETA%logs"
 set "LOG=%LOGDIR%\Actualizar_Calendario.log"
 

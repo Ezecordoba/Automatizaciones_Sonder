@@ -163,8 +163,8 @@ def comprobar_limite_b4(base):
 
 def elegir_python():
     """Prefiere el intérprete x86 del proyecto y conserva los parámetros de los motores."""
-    candidatos = [CARPETA / '.venv_38_32' / 'Scripts' / 'python.exe',
-                  CARPETA.parent / '.venv_38_32' / 'Scripts' / 'python.exe']
+    candidatos = [CARPETA.parent / '.venv_38_32' / 'Scripts' / 'python.exe',
+                  CARPETA / '.venv_38_32' / 'Scripts' / 'python.exe']
     if struct.calcsize('P') * 8 == 32:
         candidatos.append(Path(sys.executable))
     for candidato in candidatos:
