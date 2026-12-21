@@ -1,0 +1,70 @@
+--- Actualizacion_General(3).py
++++ Actualizacion_General.py
+@@ -24,11 +24,12 @@
+ # 2. LOG
+ # ============================================================
+ 
++# [COMPATIBILIDAD PYTHON 3.8.10] basicConfig(encoding=...) existe desde 3.9.
++# Usar FileHandler(encoding="utf-8") para conservar el formato y la escritura UTF-8.
+ logging.basicConfig(
+-    filename=ARCHIVO_LOG,
++    handlers=[logging.FileHandler(ARCHIVO_LOG, encoding="utf-8")],
+     level=logging.INFO,
+     format="%(asctime)s | %(levelname)s | %(message)s",
+-    encoding="utf-8",
+ )
+ 
+ logger = logging.getLogger(__name__)
+--- Actualizacion_Pedidos(3).py
++++ Actualizacion_Pedidos.py
+@@ -22,11 +22,12 @@
+ # 2. LOG: Mensajes en el actualizacion_pedidos.log
+ # ============================================================
+ 
++# [COMPATIBILIDAD PYTHON 3.8.10] basicConfig(encoding=...) existe desde 3.9.
++# Usar FileHandler(encoding="utf-8") para conservar el formato y la escritura UTF-8.
+ logging.basicConfig(
+-    filename=ARCHIVO_LOG,
++    handlers=[logging.FileHandler(ARCHIVO_LOG, encoding="utf-8")],
+     level=logging.INFO,
+     format="%(asctime)s | %(levelname)s | %(message)s",
+-    encoding="utf-8",
+ )
+ 
+ logger = logging.getLogger(__name__)
+--- Actualizacion_Tablas(4).py
++++ Actualizacion_Tablas.py
+@@ -17,8 +17,10 @@
+ 
+ LOG = CARPETA_PROGRAMA / 'actualizacion_general.log'
+ 
+-logging.basicConfig(filename=LOG, level=logging.INFO, encoding='utf-8',
+-                    format='%(asctime)s | %(levelname)s | %(message)s')
++# [COMPATIBILIDAD PYTHON 3.8.10] basicConfig(encoding=...) existe desde 3.9.
++# Usar FileHandler(encoding="utf-8") para conservar el formato y la escritura UTF-8.
++logging.basicConfig(handlers=[logging.FileHandler(LOG, encoding='utf-8')],
++                    level=logging.INFO, format='%(asctime)s | %(levelname)s | %(message)s')
+ 
+ logger = logging.getLogger('actualizacion_tablas')
+ 
+--- Actualizacion_Tablas_Pedidos(4).py
++++ Actualizacion_Tablas_Pedidos.py
+@@ -20,10 +20,14 @@
+ 
+ BASE_ACCESS = leer_configuracion(CARPETA_PROGRAMA).base_access
+ 
+-LOG = CARPETA_PROGRAMA / 'actualizacion_general.log'
+-
+-logging.basicConfig(filename=LOG, level=logging.INFO, encoding='utf-8',
+-                    format='%(asctime)s | %(levelname)s | %(message)s')
++# [CORRECCIÓN INDEPENDIENTE DE PYTHON 3.8] Este ejecutable es de Pedidos:
++# el panel sigue actualizacion_pedidos.log para mostrar el avance en tiempo real.
++LOG = CARPETA_PROGRAMA / 'actualizacion_pedidos.log'
++
++# [COMPATIBILIDAD PYTHON 3.8.10] basicConfig(encoding=...) existe desde 3.9.
++# Usar FileHandler(encoding="utf-8") para conservar el formato y la escritura UTF-8.
++logging.basicConfig(handlers=[logging.FileHandler(LOG, encoding='utf-8')],
++                    level=logging.INFO, format='%(asctime)s | %(levelname)s | %(message)s')
+ 
+ logger = logging.getLogger('actualizacion_tablas')
+ 

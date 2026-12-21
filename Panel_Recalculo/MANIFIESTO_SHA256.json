@@ -1,0 +1,18 @@
+{
+  "archivos": {
+    "Abrir_Panel_Recalculo.bat": "0a90c40185918a546df5a3b6485e66415a78dece6d772f31cfed37f5f08f62b1",
+    "Compilar_Recalculo_32bits_ONEDIR.bat": "57dc88a8a8655dfeb3c0c24b41273f024df0b34cadaf70035c9e066493b1572b",
+    "Diagnostico_Access.py": "7835727fec61a1d8040ed9201eda336a849b9347278006a1a1d26a359f8fffa7",
+    "Diagnostico_Servidor.bat": "f34af4e5d0a6d690628bba035176e6d02948f90299afc2af02c618991f3faa7f",
+    "Ejecutar_Panel_Python.bat": "483b8141aba4818bbeb345fa31311a2f40d6628a6af5cb3e10b5bd4e84fa5649",
+    "Horno_Diferencial_Integrado.py": "71c51b2afa115002e06831d88ce94ab3073e6b57fa853384eadbd675818226a3",
+    "LEEME.txt": "5943de2b5ef4b618b224fa6c79e65cd75c319d52ab6b76ea8684767d3630e618",
+    "Panel_Recalculo.py": "46b129f5b2336e498243acb0048ccd1b066f3625cd221e7904d0816f82543bdd",
+    "Recalculo_Boton1.py": "ec5975eb1008f55ee18073a18839717f5dc62dc734d29bd64cc368b39944f59c",
+    "Recalculo_Boton2.py": "ab4b27636da8f0dfddd88f8b2f9e150c3e6e45f455f0e246e163ad17b5eb2da1",
+    "Recalculo_Boton3.py": "e911efc9a9abe19f4dbebf1574931165fe4561840b73774ee6c27fa56ec03e93",
+    "Recalculo_Boton4.py": "5fbac8434fecb77e5c0f19aa4fee903fd40d81cb213a2c9f114186399aa4574e",
+    "configuracion.ini": "51e9bd939fc2fe53dc02ae9ee82ca4c5d478c02be941f6f94d6742371b406ac2",
+    "requirements_py38.txt": "7f59c2a82aa03a3dbd4f68db66e66482168acc1c9bf1631cf144e5dc696235e2"
+  }
+}

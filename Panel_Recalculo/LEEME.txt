@@ -1,0 +1,52 @@
+PANEL RECALCULO + DBI COSTOS PR
+
+Diseño opción 2:
+- Nombres de procesos discretos; Ejecutar en azul con relieve.
+- Ejecución secuencial dentro del recuadro, junto a Secuencia 1 > 2 > 3 > 4.
+- Detener ejecución abajo a la izquierda.
+- Generar DBI Costos PR en Exportación independiente, sin número.
+
+INSTALACIÓN
+1. Conservar los cuatro motores de Recálculo y configuracion.ini actuales.
+2. Reemplazar el fuente Panel_Recalculo.py por el incluido y agregar armado_dbi_costos.py junto a él.
+3. Si se utiliza la app compilada, ejecutar Compilar_panel_y_DBI.bat desde la carpeta con .venv_38_32.
+4. Copiar las carpetas completas dist/Panel_Recalculo y dist/Generar_DBI_Costos_PR a la distribución actual, junto a las carpetas de los cuatro motores. Cerrar el panel antes de reemplazar sus archivos.
+5. Mantener el INI existente en la carpeta que contiene todas esas subcarpetas. Agregar las opciones del ejemplo DBI; no reemplazar todo el INI por el fragmento.
+
+RUTAS
+Agregar al INI:
+
+[DBI_COSTOS]
+base_access = C:\Users\ADMIN\Documents\Ezequiel\Base_Access\gesinaN.mdb
+carpeta_salida = C:\Users\ADMIN\Documents\Ezequiel\Base_Access
+nombre_archivo = costos_pr.dbi
+
+Opcional: dentro de la sección [EJECUTABLES] YA EXISTENTE agregar:
+dbi_costos = Generar_DBI_Costos_PR/Generar_DBI_Costos_PR.exe
+
+No duplicar la sección [EJECUTABLES]. Las rutas relativas parten de la carpeta de distribución.
+Si base_access de DBI queda vacío, usa la MDB elegida en el panel.
+Si carpeta_salida queda vacía, guarda junto a esa MDB.
+Las rutas también pueden cambiarse en las constantes iniciales del generador si se ejecuta directamente sin parámetros.
+
+FUNCIONAMIENTO
+Ejecución secuencial ejecuta solamente 1, 2, 3 y 4. La exportación nunca se ejecuta automáticamente.
+El generador conserva la consulta, campos, formato dBase III y codificación CP850 del script recibido. Admite ambos nombres habituales del controlador Access. Conecta en lectura.
+El DBI se prepara con un nombre temporal único y se reemplaza al terminar. Si falla al crear registros, no reemplaza el DBI anterior.
+Durante la exportación se bloquean otras ejecuciones y Detener ejecución queda desactivado para dejar concluir la publicación del archivo. Detener mantiene su funcionamiento habitual para Recálculo.
+Los mensajes del generador se muestran en la consola y en el log del panel. No se altera el marcador de recuperación de los cuatro motores.
+
+VALIDACIÓN
+Sintaxis compatible con Python 3.8 y pruebas de integración con procesos simulados. Consulta SQL y definición DBF comparadas con el script adjunto, sin cambios.
+No se ejecutó la consulta sobre la MDB real ni se compiló un EXE Windows en este entorno. La prueba final requiere Windows, controlador Access de 32 bits y la base de trabajo.
+
+AJUSTE VISUAL
+Fila de Ejecución secuencial reservada dentro del recuadro de procesos, sin fila espaciadora que la oculte. Tamaño mínimo calculado a partir de los controles y sus fuentes. Botones con relieve suave y azul moderado, numeración discreta y bordes más sutiles.
+No se pudo verificar el render de Tkinter en este entorno sin pantalla; validar el aspecto final en Windows.
+
+AJUSTE COMPACTO
+Márgenes exteriores y separaciones reducidos. Filas con 6 px de margen vertical.
+La lista y la exportación conservan su altura natural al ampliar la ventana;
+el espacio adicional queda debajo, sin alejar la ejecución secuencial.
+Ventana inicial 1200x640, ajustada automáticamente al tamaño solicitado por los controles.
+Cambio solo visual, pendiente de verificación de aspecto en Windows.

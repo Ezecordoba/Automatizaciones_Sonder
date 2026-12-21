@@ -1,0 +1,38 @@
+2026-11-20 14:17:30,111 | INFO | ========== PEDIDOS | ETAPA 1 | INICIO ==========
+2026-11-20 14:17:30,113 | INFO | ==========================================
+2026-11-20 14:17:30,113 | INFO | INICIO ACTUALIZACION DE PEDIDOS
+2026-11-20 14:17:30,113 | INFO |  
+2026-11-20 14:17:30,645 | INFO | INICIO | Limpiar Pedidos Equipos Presea
+2026-11-20 14:17:30,660 | INFO | OK | Limpiar Pedidos Equipos Presea | 0.01 segundos
+2026-11-20 14:17:30,660 | INFO | INICIO | Importar ped_muestra
+2026-11-20 14:17:31,025 | INFO | OK | Importar ped_muestra | 0.37 segundos
+2026-11-20 14:17:31,026 | INFO | INICIO | Importar ped_equ
+2026-11-20 14:17:31,467 | INFO | OK | Importar ped_equ | 0.44 segundos
+2026-11-20 14:17:31,467 | INFO | INICIO | Limpiar Pedidos Encabezado
+2026-11-20 14:17:31,479 | INFO | OK | Limpiar Pedidos Encabezado | 0.01 segundos
+2026-11-20 14:17:31,479 | INFO | INICIO | Importar enc_ped_cli
+2026-11-20 14:17:33,167 | INFO | OK | Importar enc_ped_cli | 1.69 segundos
+2026-11-20 14:17:33,167 | INFO | INICIO | Importar presup_enca
+2026-11-20 14:17:33,399 | INFO | OK | Importar presup_enca | 0.23 segundos
+2026-11-20 14:17:33,400 | INFO | INICIO | Importar enc_plani
+2026-11-20 14:17:33,642 | INFO | OK | Importar enc_plani | 0.24 segundos
+2026-11-20 14:17:33,642 | INFO | INICIO | Limpiar Pedidos Stock
+2026-11-20 14:17:33,643 | INFO | OK | Limpiar Pedidos Stock | 0.00 segundos
+2026-11-20 14:17:33,643 | INFO | INICIO | Ingresa registro en pedidos 9799, 9999 y Eq
+2026-11-20 14:17:33,648 | INFO | OK | Ingresa registro en pedidos 9799, 9999 y Eq | 0.00 segundos
+2026-11-20 14:17:33,648 | INFO | INICIO | Importar deta_ped_cli_1
+2026-11-20 14:17:33,889 | INFO | OK | Importar deta_ped_cli_1 | 0.24 segundos
+2026-11-20 14:17:33,889 | INFO | INICIO | Importar deta_ped_cli
+2026-11-20 14:17:34,978 | INFO | OK | Importar deta_ped_cli | 1.09 segundos
+2026-11-20 14:17:34,979 | INFO | INICIO | Importar deta_ped_show
+2026-11-20 14:17:35,126 | INFO | OK | Importar deta_ped_show | 0.15 segundos
+2026-11-20 14:17:35,126 | INFO | INICIO | Importar presu_equ
+2026-11-20 14:17:35,285 | INFO | OK | Importar presu_equ | 0.16 segundos
+2026-11-20 14:17:35,300 | INFO | COMMIT GENERAL | Todas las tareas finalizaron correctamente
+2026-11-20 14:17:35,397 | INFO |  
+2026-11-20 14:17:35,397 | INFO | FIN DEL PROCESO | 5.28 segundos
+2026-11-20 14:17:35,397 | INFO | RESULTADO TRANSACCION | COMMIT
+2026-11-20 14:17:35,397 | INFO | ========== PEDIDOS | ETAPA 1 | FIN | COMMIT ==========
+2026-11-20 14:17:35,397 | INFO | TAREAS FALLIDAS: 0
+2026-11-20 14:17:35,398 | INFO | TAREAS OMITIDAS: 0
+2026-11-20 14:17:35,398 | INFO |  

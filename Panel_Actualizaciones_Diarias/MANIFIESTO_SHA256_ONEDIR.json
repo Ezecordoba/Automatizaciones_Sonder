@@ -1,0 +1,18 @@
+{
+  "LEEME_ONEDIR.txt": "49c91cbe55f4318f37542190580ab04961cc04a533c75d6c214cef02460f4eaf",
+  "CAMBIOS_EXACTOS.patch": "07dce0a07db25e35da46696a9f4020526a719f022b067aea1f375e1744201a9d",
+  "Diagnostico_Access.py": "264fb50287dc97dd0e74601db487fda9b91327f3db706077c6d9d341aaf05e9c",
+  "requirements_py38.txt": "ae7d2060d65707729a0e85c1ac22912b8584dcfe545251a228d9edc086c9abea",
+  "Panel_Actualizaciones.py": "d2535d3876b525bef3262d6bbe65205bc4119aa9f5bca58693a44980e1658441",
+  "Actualizacion_Tablas_Pedidos.py": "86ee7965f4a2193b61aee9a1d0f5bace3695a815708fbfadadf720123f55ef8f",
+  "Compilar_Compatibilidad_RAPIDO_ONEDIR.bat": "ca4b77cd8d83f1ce7dba91ea8772fab53032c022bc5fbb0c95fa334bce3ea69a",
+  "ADAPTACIONES_PYTHON_3_8_10.md": "780e29de58ec9cda5aa6f51aa5cc0d19f2ace9f1b73795ed36eedd70469a1e4a",
+  "Diagnostico_Servidor.bat": "a59a221d1363a49d298f0c59332735367e2bba5c61c71df11b38980f916e0266",
+  "Actualizacion_General.py": "4e06d79ce6c6026f6221ab1795d0de9e07d6647e0147da2f88ad841560d06d48",
+  "Actualizacion_Tablas.py": "d874266c9e5f1e0da778bc74a520c7268e01d86fc8b9d394c93b1900a04a47fd",
+  "Compilar_32bits_RAPIDO_ONEDIR.bat": "62aa616f61d774ad17c35789e89d9de4bacd815a20e743eec2f29177fd9aee51",
+  "configuracion_sonder.py": "88d1445e2a33c6cd5e3d89fab894710ea686462cf995fdfda58050f062780cb0",
+  "configuracion.ini": "25449da5d6726e15b69a38e4185ff4e0e6b8049d62d97af71f2c94ded0e2c3c6",
+  "CAMBIOS_ONEDIR_Y_DAO36.patch": "6c6ab969aa3a4dd495a15b8d8c8e9336b3091b9a34745dd555853bbc6a62791a",
+  "Actualizacion_Pedidos.py": "d72bb61a461bd20fbe117c6f846a5465a97be530d4f3d0c2a3e6316752cf9acc"
+}

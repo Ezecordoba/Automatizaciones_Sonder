@@ -1,0 +1,5 @@
+# Versiones utilizadas como referencia en Panel_Actualizaciones Server 2008 R2.
+# Compilar en Windows con Python 3.8.10 de 32 bits.
+pyinstaller==5.13.2
+pywin32==306
+pyodbc==4.0.39

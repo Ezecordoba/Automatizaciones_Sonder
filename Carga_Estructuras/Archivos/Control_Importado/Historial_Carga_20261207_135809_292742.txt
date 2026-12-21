@@ -1,0 +1,73 @@
+﻿SONDER
+INFORME DE CARGA DE ESTRUCTURAS
+════════════════════════════════════════════════════════════════════════════
+Fecha: 07/12/2026 - 13:58:09
+Estado: carga finalizada (no es una simulación)
+
+RESUMEN GENERAL
+────────────────────────────────────────────────────────────────────────────
+  Archivos incluidos:                   2
+  Hojas incluidas:                      2
+  Registros nuevos agregados:           0
+  Registros con valores actualizados:   0
+  Cambios de código realizados:         6
+  Registros dados de baja:              0
+  Registros que ya coincidían:          126
+  Operaciones no aplicadas:             0
+
+DETALLE POR ARCHIVO Y HOJA
+════════════════════════════════════════════════════════════════════════════
+
+ARCHIVO 1 DE 2: 844 AC EH 63_transformado.xlsx
+────────────────────────────────────────────────────────────────────────────
+  Estado del archivo: Movido a Procesados
+  Ruta original: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Cargar\844 AC EH 63_transformado.xlsx
+  Ubicación final: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Procesados\844 AC EH 63_transformado.xlsx
+
+  HOJA: 844 AC EH 63
+  ──────────────────────────────────────────────────────────────────
+  0 agregados  |  0 actualizaciones  |  6 cambios de código  |  0 bajas
+  Sin cambios: 60  |  No aplicados: 0
+
+  CAMBIOS DE CÓDIGO (6)
+    • Talle T5  |  Material 001 / 7BG / 001  |  Ancho VTC 0,022
+      Material anterior: 001 / 7CD / 013  |  Ancho VTC 0
+      Material nuevo:    001 / 7BG / 001
+    • Talle T6  |  Material 001 / 7BG / 001  |  Ancho VTC 0,022
+      Material anterior: 001 / 7CD / 013  |  Ancho VTC 0
+      Material nuevo:    001 / 7BG / 001
+    • Talle 6T  |  Material 001 / 7BG / 001  |  Ancho VTC 0,022
+      Material anterior: 001 / 7CD / 013  |  Ancho VTC 0
+      Material nuevo:    001 / 7BG / 001
+    • Talle T7  |  Material 001 / 7BG / 001  |  Ancho VTC 0,022
+      Material anterior: 001 / 7CD / 013  |  Ancho VTC 0
+      Material nuevo:    001 / 7BG / 001
+    • Talle 7T  |  Material 001 / 7BG / 001  |  Ancho VTC 0,022
+      Material anterior: 001 / 7CD / 013  |  Ancho VTC 0
+      Material nuevo:    001 / 7BG / 001
+    • Talle T8  |  Material 001 / 7BG / 001  |  Ancho VTC 0,022
+      Material anterior: 001 / 7CD / 013  |  Ancho VTC 0
+      Material nuevo:    001 / 7BG / 001
+
+  SIN CAMBIOS: 60 registros ya coincidían con la base de datos.
+
+ARCHIVO 2 DE 2: 844 AC EH C1_transformado.xlsx
+────────────────────────────────────────────────────────────────────────────
+  Estado del archivo: Movido a Procesados
+  Ruta original: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Cargar\844 AC EH C1_transformado.xlsx
+  Ubicación final: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Procesados\844 AC EH C1_transformado.xlsx
+
+  HOJA: 844 AC EH C1
+  ──────────────────────────────────────────────────────────────────
+  0 agregados  |  0 actualizaciones  |  0 cambios de código  |  0 bajas
+  Sin cambios: 66  |  No aplicados: 0
+
+  SIN CAMBIOS: 66 registros ya coincidían con la base de datos.
+
+════════════════════════════════════════════════════════════════════════════
+INFORMACIÓN ADICIONAL
+  El ancho VTC identifica el registro; no es una diferencia numérica.
+  Valores comparados: superficie (m²), metros lineales, cantidad y moldes.
+  Solo figuran como realizadas las operaciones confirmadas en la base.
+  Reporte técnico CSV: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Reportes\estructura_20261207_135809_245897.csv
+════════════════════════════════════════════════════════════════════════════

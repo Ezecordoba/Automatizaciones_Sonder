@@ -1,0 +1,5 @@
+# Python 3.8 de 32 bits, Windows Server 2008 R2.
+# No se requieren librerias de Google Drive.
+openpyxl==3.1.5
+odfpy==1.4.1
+pyodbc==4.0.39

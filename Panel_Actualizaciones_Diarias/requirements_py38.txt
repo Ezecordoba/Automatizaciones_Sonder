@@ -1,0 +1,5 @@
+# Versiones probadas a nivel de compatibilidad declarada con Python 3.8.
+# La prueba final con Windows Server 2008 R2 debe hacerse en el equipo real.
+pyinstaller==5.13.2
+pywin32==306
+pyodbc==4.0.39

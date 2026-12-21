@@ -1,0 +1,27 @@
+Log de ejecución: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Logs\importacion_20261207_135740_622368.log
+Leyendo carpeta de estructuras (solo lectura): C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Cargar
+Archivos encontrados: 2
+  - C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Cargar\844 AC EH 63_transformado.xlsx
+  - C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Cargar\844 AC EH C1_transformado.xlsx
+Se reutilizó la lectura Excel de la simulación previa (archivos verificados)
+Registros válidos: 132; errores de Excel: 0; avisos: 0
+Tiempo lectura Excel/ODS: 0.00 s
+Tiempo consulta agrupada de materiales: 0.02 s (2 estructuras)
+Tiempo consulta agrupada de taller: 4.87 s
+Prenda 844 AC EH T5 63 *: EDITABLE
+Prenda 844 AC EH T6 63 *: EDITABLE
+Prenda 844 AC EH 6T 63 *: EDITABLE
+Prenda 844 AC EH T7 63 *: EDITABLE
+Prenda 844 AC EH 7T 63 *: EDITABLE
+Prenda 844 AC EH T8 63 *: EDITABLE
+Prenda 844 AC EH T5 C1 *: EDITABLE
+Prenda 844 AC EH T6 C1 *: EDITABLE
+Prenda 844 AC EH 6T C1 *: EDITABLE
+Prenda 844 AC EH T7 C1 *: EDITABLE
+Prenda 844 AC EH 7T C1 *: EDITABLE
+Prenda 844 AC EH T8 C1 *: EDITABLE
+Tiempo validación y cálculo: 0.03 s
+Plan: CAMBIO_CODIGOS=6, EXISTENTE=126
+Huella del plan: 5566b9559a837165815cbc60012f16010d8e9019549cad72a7c536454936e449
+Reporte del plan: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Reportes\estructura_20261207_135745_614434.csv
+SIMULACIÓN: Base de datos y auditoría SIN modificaciones

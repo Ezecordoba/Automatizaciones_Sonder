@@ -1,0 +1,38 @@
+Log de ejecución: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Logs\importacion_20261207_133026_317307.log
+Leyendo carpeta de estructuras (solo lectura): C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Cargar
+Archivos encontrados: 2
+  - C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Cargar\844 AC EH 63_transformado.xlsx
+  - C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Cargar\844 AC EH C1_transformado.xlsx
+Se reutilizó la lectura Excel de la simulación previa (archivos verificados)
+Registros válidos: 132; errores de Excel: 0; avisos: 0
+Tiempo lectura Excel/ODS: 0.04 s
+Tiempo consulta agrupada de materiales: 0.03 s (2 estructuras)
+Tiempo consulta agrupada de taller: 4.92 s
+Prenda 844 AC EH T5 63 *: EDITABLE
+Prenda 844 AC EH T6 63 *: EDITABLE
+Prenda 844 AC EH 6T 63 *: EDITABLE
+Prenda 844 AC EH T7 63 *: EDITABLE
+Prenda 844 AC EH 7T 63 *: EDITABLE
+Prenda 844 AC EH T8 63 *: EDITABLE
+Prenda 844 AC EH T5 C1 *: EDITABLE
+Prenda 844 AC EH T6 C1 *: EDITABLE
+Prenda 844 AC EH 6T C1 *: EDITABLE
+Prenda 844 AC EH T7 C1 *: EDITABLE
+Prenda 844 AC EH 7T C1 *: EDITABLE
+Prenda 844 AC EH T8 C1 *: EDITABLE
+Tiempo validación y cálculo: 0.03 s
+Plan: CAMBIO_CODIGOS=6, EXISTENTE=126
+Huella del plan: 5566b9559a837165815cbc60012f16010d8e9019549cad72a7c536454936e449
+Reporte del plan: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Reportes\estructura_20261207_133031_407956.csv
+MDB de auditoria existente: esquema valido; historial conservado (C:\Users\ADMIN\Documents\Ezequiel\Base_Access\Auditoria_Estructuras.mdb)
+Auditoría: REUTILIZADA
+Lote 31 preparado: 844-AC-EH-63, 6 operaciones
+Lote 1/1 id 31 APLICADO: 6 operaciones
+TIEMPOS lote 31: validar 2.60s; snapshot 0.01s; auditoría inicial 0.14s; escritura y commit 0.02s
+Tiempo aplicación + auditoría: 2.77 s
+Reporte final: C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Reportes\estructura_20261207_133034_300157.csv
+CARGA COMPLETADA: 0 altas, 0 reemplazos, 6 cambios de códigos, 0 bajas autorizadas; 0 omitidos
+844 AC EH 63_transformado.xlsx: 1 de 1 hojas completadas.
+844 AC EH C1_transformado.xlsx: 1 de 1 hojas completadas.
+Archivo completado y movido: 844 AC EH 63_transformado.xlsx -> C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Procesados\844 AC EH 63_transformado_20261207_133034.xlsx
+Archivo completado y movido: 844 AC EH C1_transformado.xlsx -> C:\Users\ADMIN\Documents\Ezequiel\Carga_Estructuras\Archivos\Archivos_Procesados\844 AC EH C1_transformado_20261207_133034.xlsx

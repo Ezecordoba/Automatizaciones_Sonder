@@ -1,0 +1,47 @@
+SONDER - VERSION RAPIDA PARA WINDOWS SERVER 2008 R2 SP1 / PYTHON 3.8.10 DE 32 BITS
+====================================================================================
+
+OBJETIVO
+Reducir el tiempo de inicio del panel usando --onedir en lugar de --onefile.
+Conservar funciones, SQL, comentarios, transacciones, logs y configuracion.ini externa.
+Incluye DAO.DBEngine.36 como alternativa a DAO.DBEngine.120 (solo ante error COM).
+
+COMPILACION EN PC MODERNA
+1. Extraer TODO este ZIP en una nueva carpeta; no mezclar con distribuciones previas.
+2. Usar Python 3.8.10 de 32 bits ya instalado.
+3. Ejecutar Compilar_32bits_RAPIDO_ONEDIR.bat.
+4. Si finaliza correctamente, revisar dist_2008R2_32bits_ONEDIR.
+5. Configurar la copia de configuracion.ini DENTRO de esa carpeta.
+
+ESTRUCTURA ESPERADA EN LA CARPETA DIST
+  configuracion.ini
+  actualizacion_general.log (se crea al ejecutar)
+  actualizacion_pedidos.log (se crea al ejecutar)
+  Panel_Actualizaciones/Panel_Actualizaciones.exe + dependencias
+  Actualizacion_General/Actualizacion_General.exe + dependencias
+  Actualizacion_Pedidos/Actualizacion_Pedidos.exe + dependencias
+  Actualizacion_Tablas/Actualizacion_Tablas.exe + dependencias
+  Actualizacion_Tablas_Pedidos/Actualizacion_Tablas_Pedidos.exe + dependencias
+  Diagnostico_Access/Diagnostico_Access.exe + dependencias
+  Diagnostico_Servidor.bat
+
+SERVIDOR
+1. Copiar la carpeta COMPLETA a una ruta local real: C:\Panel_Actualizaciones_Rapido.
+   No usar el Escritorio si este esta redirigido a \\servidor\Profiles\...
+2. Abrir desde el Explorador esa ruta local y ejecutar:
+   C:\Panel_Actualizaciones_Rapido\Panel_Actualizaciones\Panel_Actualizaciones.exe
+3. En escritorio, guardar solo un acceso directo que apunte a ese .exe local.
+4. Si Windows muestra advertencia, ver la ruta 'De:' y Propiedades > General > Desbloquear.
+   NO desactivar UAC ni la seguridad del servidor de forma global.
+5. Diagnostico: Diagnostico_Servidor.bat. No abre la base.
+6. Los botones ejecutan procesos reales SIN confirmacion. SOLO probar con copias aisladas.
+
+NOTAS
+- Mantener todas las carpetas de cada ejecutable; no mover el .exe fuera de ellas.
+- El entorno .venv de compilacion NO se copia al servidor.
+- El mismo configuracion.ini es compartido por los cuatro procesos.
+- Los archivos .log se crean en la raiz de la distribucion.
+- La apertura con --onedir suele ser mas rapida, pero depende de disco, antivirus y red.
+- Compilar en Windows moderno no garantiza compatibilidad total en Server 2008 R2.
+- Jet DAO 3.6 admite archivos Jet 4.0 .mdb; su comportamiento con esta base y SQL
+  requiere prueba completa sobre una copia, nunca directo contra produccion.

@@ -1,0 +1,9 @@
+git pull -----> Descargar los últimos cambios desde el repositorio
+
+git push -----> Subir los cambios a GitHub
+
+git add . -----> Preparar los cambios locales
+
+git commit -m "Descripción" -----> Guardar los cambios localmente
+
+git status -----> Consultar el estado del repositorio

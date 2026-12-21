@@ -1,0 +1,149 @@
+--- base/Panel_Actualizaciones.py
++++ onedir/Panel_Actualizaciones.py
+@@ -21,6 +21,11 @@
+ # Carpeta de instalación: junto al .exe si está compilado con PyInstaller,
+ # o junto a este .py cuando se inicia con Python.
+ CARPETA = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
++
++# [COMPATIBILIDAD ONEDIR] El panel queda en /Panel_Actualizaciones/Panel_Actualizaciones.exe.
++# El archivo de configuracion, los logs y los demas programas quedan en el nivel superior.
++if getattr(sys, 'frozen', False) and CARPETA.name == Path(sys.executable).stem:
++    CARPETA = CARPETA.parent
+ 
+ # Define ambos procesos, sus dos etapas, los nombres de los ejecutables
+ # o scripts que se invocan, el archivo log asociado y el color de su tarjeta.
+@@ -296,8 +301,12 @@
+         # panel se ejecuta como .py, admite ejecutar el script con Python -u.
+         # -u permite mostrar los print() en tiempo real, sin búfer.
+         exe = CARPETA / f'{nombre}.exe'
++        # [COMPATIBILIDAD ONEDIR] Cada proceso tiene su propia subcarpeta.
++        exe_onedir = CARPETA / nombre / f'{nombre}.exe'
+         py = CARPETA / f'{nombre}.py'
+-        if exe.is_file():
++        if exe_onedir.is_file():
++            cmd = [str(exe_onedir)]
++        elif exe.is_file():
+             cmd = [str(exe)]
+         elif py.is_file() and not getattr(sys, 'frozen', False):
+             cmd = [sys.executable, '-u', str(py)]
+--- base/Actualizacion_General.py
++++ onedir/Actualizacion_General.py
+@@ -14,6 +14,11 @@
+ # Las rutas se obtienen del archivo configuracion.ini, junto a los ejecutables.
+ CARPETA_PROGRAMA = (Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False)
+                     else Path(__file__).resolve().parent)
++
++# [COMPATIBILIDAD ONEDIR] PyInstaller coloca cada .exe en su propia subcarpeta.
++# Configuracion y logs siguen estando en la carpeta comun de distribucion.
++if getattr(sys, "frozen", False) and CARPETA_PROGRAMA.name == Path(sys.executable).stem:
++    CARPETA_PROGRAMA = CARPETA_PROGRAMA.parent
+ RUTAS = leer_configuracion(CARPETA_PROGRAMA, requiere_entradas=True,
+                            requiere_reloj=True)
+ CARPETA_ACTU_STOCK = RUTAS.entradas
+--- base/Actualizacion_Pedidos.py
++++ onedir/Actualizacion_Pedidos.py
+@@ -13,6 +13,11 @@
+ # Las rutas se obtienen del archivo configuracion.ini, junto a los ejecutables.
+ CARPETA_PROGRAMA = (Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False)
+                     else Path(__file__).resolve().parent)
++
++# [COMPATIBILIDAD ONEDIR] PyInstaller coloca cada .exe en su propia subcarpeta.
++# Configuracion y logs siguen estando en la carpeta comun de distribucion.
++if getattr(sys, "frozen", False) and CARPETA_PROGRAMA.name == Path(sys.executable).stem:
++    CARPETA_PROGRAMA = CARPETA_PROGRAMA.parent
+ RUTAS = leer_configuracion(CARPETA_PROGRAMA, requiere_entradas=True,
+                            requiere_reloj=False)
+ CARPETA_ACTU_STOCK = RUTAS.entradas
+--- base/Actualizacion_Tablas.py
++++ onedir/Actualizacion_Tablas.py
+@@ -8,10 +8,16 @@
+ import math
+ from decimal import Decimal
+ import win32com.client
++import pywintypes  # [COMPATIBILIDAD ACCESS 32 BITS] Error COM especifico.
+ from configuracion_sonder import leer_configuracion
+ 
+ # Rutas del ejecutable y el panel
+ CARPETA_PROGRAMA = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
++
++# [COMPATIBILIDAD ONEDIR] PyInstaller coloca cada .exe en su propia subcarpeta.
++# Configuracion y logs siguen estando en la carpeta comun de distribucion.
++if getattr(sys, "frozen", False) and CARPETA_PROGRAMA.name == Path(sys.executable).stem:
++    CARPETA_PROGRAMA = CARPETA_PROGRAMA.parent
+ 
+ BASE_ACCESS = leer_configuracion(CARPETA_PROGRAMA).base_access
+ 
+@@ -51,7 +57,13 @@
+         raise FileNotFoundError(f'No existe la base Access: {BASE_ACCESS}')
+     
+     # DAO (Access) es el mismo motor de base que se usa desde Visual Basic; no es SQL Server.
+-    motor = win32com.client.Dispatch('DAO.DBEngine.120')
++    # [COMPATIBILIDAD ACCESS 32 BITS - WINDOWS SERVER 2008 R2]
++    # Usar DAO 12 si existe. Si no esta registrado, recurrir a DAO 3.6 (Jet 4.0).
++    # El fallback NO cambia el orden de operaciones ni las consultas SQL.
++    try:
++        motor = win32com.client.Dispatch('DAO.DBEngine.120')
++    except pywintypes.com_error:
++        motor = win32com.client.Dispatch('DAO.DBEngine.36')
+     espacio = motor.Workspaces(0)
+     base = motor.OpenDatabase(str(BASE_ACCESS), False, False)
+ 
+--- base/Actualizacion_Tablas_Pedidos.py
++++ onedir/Actualizacion_Tablas_Pedidos.py
+@@ -13,10 +13,16 @@
+ import math
+ from decimal import Decimal
+ import win32com.client
++import pywintypes  # [COMPATIBILIDAD ACCESS 32 BITS] Error COM especifico.
+ from configuracion_sonder import leer_configuracion
+ 
+ # Rutas del ejecutable y el panel
+ CARPETA_PROGRAMA = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
++
++# [COMPATIBILIDAD ONEDIR] PyInstaller coloca cada .exe en su propia subcarpeta.
++# Configuracion y logs siguen estando en la carpeta comun de distribucion.
++if getattr(sys, "frozen", False) and CARPETA_PROGRAMA.name == Path(sys.executable).stem:
++    CARPETA_PROGRAMA = CARPETA_PROGRAMA.parent
+ 
+ BASE_ACCESS = leer_configuracion(CARPETA_PROGRAMA).base_access
+ 
+@@ -58,7 +64,13 @@
+         raise FileNotFoundError(f'No existe la base Access: {BASE_ACCESS}')
+     
+     # DAO (Access) es el mismo motor de base que se usa desde Visual Basic; no es SQL Server.
+-    motor = win32com.client.Dispatch('DAO.DBEngine.120')
++    # [COMPATIBILIDAD ACCESS 32 BITS - WINDOWS SERVER 2008 R2]
++    # Usar DAO 12 si existe. Si no esta registrado, recurrir a DAO 3.6 (Jet 4.0).
++    # El fallback NO cambia el orden de operaciones ni las consultas SQL.
++    try:
++        motor = win32com.client.Dispatch('DAO.DBEngine.120')
++    except pywintypes.com_error:
++        motor = win32com.client.Dispatch('DAO.DBEngine.36')
+     espacio = motor.Workspaces(0)
+     base = motor.OpenDatabase(str(BASE_ACCESS), False, False)
+ 
+--- base/Diagnostico_Access.py
++++ onedir/Diagnostico_Access.py
+@@ -18,13 +18,15 @@
+     except Exception as exc:
+         print("\nERROR comprobando ODBC:", repr(exc))
+ 
+-    try:
+-        import win32com.client
+-        motor = win32com.client.Dispatch("DAO.DBEngine.120")
+-        print("DAO.DBEngine.120: DISPONIBLE")
+-        motor = None
+-    except Exception as exc:
+-        print("DAO.DBEngine.120: NO DISPONIBLE", repr(exc))
++    # [COMPATIBILIDAD ACCESS 32 BITS] Comprobar los dos motores sin abrir .mdb.
++    for progid in ("DAO.DBEngine.120", "DAO.DBEngine.36"):
++        try:
++            import win32com.client
++            motor = win32com.client.Dispatch(progid)
++            print(progid + ": DISPONIBLE")
++            motor = None
++        except Exception as exc:
++            print(progid + ": NO DISPONIBLE", repr(exc))
+ 
+     print("\nEl diagnóstico NO abrió ni modificó ninguna base de datos.")
+     try:

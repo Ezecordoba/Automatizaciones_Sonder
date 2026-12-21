@@ -1,0 +1,39 @@
+03/12/2026 16:01:16 | Panel listo
+04/12/2026 11:40:10 | Panel listo
+04/12/2026 11:41:31 | Panel listo
+04/12/2026 11:41:34 | INICIO | Generar DBI Costos PR
+Consultando Access: \\192.168.1.6\erp\Sonder01\Datos\DB_PROD\gesinaN.mdb
+Archivo generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_eze.dbi
+Registros exportados: 44371
+04/12/2026 11:42:26 | FIN | DBI generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_eze.dbi
+04/12/2026 12:56:03 | Panel listo
+04/12/2026 12:56:04 | INICIO | Generar DBI Costos PR
+Consultando Access: \\192.168.1.6\erp\Sonder01\Datos\DB_PROD\gesinaN.mdb
+Archivo generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_eze.dbi
+Registros exportados: 44371
+04/12/2026 12:57:00 | FIN | DBI generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_eze.dbi
+04/12/2026 16:23:34 | Panel listo
+04/12/2026 16:23:38 | INICIO | Generar DBI Costos PR
+Consultando Access: \\192.168.1.6\erp\Sonder01\Datos\DB_PROD\gesinaN.mdb
+Archivo generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_talleres.dbi
+Registros exportados: 44371
+04/12/2026 16:24:24 | FIN | DBI generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_talleres.dbi
+09/12/2026 17:26:56 | Panel listo
+09/12/2026 17:27:01 | INICIO | Generar DBI Costos PR
+Consultando Access: \\192.168.1.6\erp\Sonder01\Datos\DB_PROD\gesinaN.mdb
+Archivo generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_talleres.dbi
+Registros exportados: 44372
+09/12/2026 17:28:06 | FIN | DBI generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_talleres.dbi
+10/12/2026 17:27:44 | Panel listo
+10/12/2026 17:27:49 | Panel listo
+10/12/2026 17:27:50 | INICIO | Generar DBI Costos PR
+Consultando Access: \\192.168.1.6\erp\Sonder01\Datos\DB_PROD\gesinaN.mdb
+Archivo generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_talleres.dbi
+Registros exportados: 44372
+10/12/2026 17:28:37 | FIN | DBI generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_talleres.dbi
+14/12/2026 08:41:51 | Panel listo
+14/12/2026 08:41:52 | INICIO | Generar DBI Costos PR
+Consultando Access: \\192.168.1.6\erp\Sonder01\Datos\DB_PROD\gesinaN.mdb
+Archivo generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_talleres.dbi
+Registros exportados: 44372
+14/12/2026 08:42:40 | FIN | DBI generado: \\192.168.1.1\documentos\Sistemas\Costos\cost_talleres.dbi
