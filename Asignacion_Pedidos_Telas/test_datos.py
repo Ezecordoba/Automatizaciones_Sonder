@@ -1,0 +1,72 @@
+"""Pruebas locales de la lógica de lote sin tocar Access."""
+import sqlite3
+import unittest
+from unittest.mock import patch
+import re
+import datos
+
+
+class Lote(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(':memory:')
+        self.addCleanup(self.db.close)
+        self.db.execute('CREATE TABLE stock (' + ','.join(datos.CAMPOS) + ')')
+        self.db.execute('CREATE TABLE asign_pedido_tela (' + ','.join(datos.HIST) + ')')
+        self.filas = [('001', '02', '03', 1, None), ('001', '02', '03', 2, 123)]
+        self.db.executemany('INSERT INTO stock VALUES (?,?,?,?,?)', self.filas)
+        self.db.commit()
+
+    def BeginTrans(self):
+        self.db.execute('BEGIN')
+
+    def Rollback(self):
+        self.db.rollback()
+
+    def CommitTrans(self, flags):
+        self.db.commit()
+
+    def aplicar(self):
+        def query(db, sql, args):
+            sql = re.sub(r'\[(valor\d+|dato\d+|pedidoNuevo)\]', r':\1', sql)
+            return db.execute(sql, args)
+
+        def ejecutar(*args):
+            if query(*args).rowcount != 1:
+                raise ValueError()
+
+        with patch.object(datos, 'leer', query), patch.object(datos, 'ejecutar', ejecutar):
+            datos.aplicar(self, self.db, self.db, 'stock', datos.CAMPOS, self.filas, 456, 'operador')
+
+    def test_cambios(self):
+        self.aplicar()
+        self.assertEqual(self.db.execute('SELECT nro_pedido FROM stock').fetchall(), [(456,), (456,)])
+        self.assertEqual(self.db.execute('SELECT cod_material,nro_pedido_viejo,nro_pedido_nuevo,usuario '
+                                         'FROM asign_pedido_tela ORDER BY partida').fetchall(),
+                         [('001', None, '456', 'operador'), ('001', '123', '456', 'operador')])
+
+    def test_concurrencia(self):
+        self.db.execute('UPDATE stock SET nro_pedido=321 WHERE partida=2')
+        self.db.commit()
+        with self.assertRaises(ValueError):
+            self.aplicar()
+        self.assertEqual(self.db.execute('SELECT nro_pedido FROM stock').fetchall(), [(None,), (321,)])
+        self.assertFalse(self.db.execute('SELECT * FROM asign_pedido_tela').fetchall())
+
+    def test_duplicado(self):
+        self.db.execute('INSERT INTO stock SELECT * FROM stock WHERE partida=2')
+        self.db.commit()
+        with self.assertRaises(ValueError):
+            self.aplicar()
+        self.assertFalse(self.db.execute('SELECT * FROM asign_pedido_tela').fetchall())
+
+    def test_fallo_auditoria(self):
+        self.db.execute('DROP TABLE asign_pedido_tela')
+        with self.assertRaises(sqlite3.OperationalError):
+            self.aplicar()
+        self.assertEqual(self.db.execute('SELECT * FROM stock').fetchall(), self.filas)
+
+    def test_pedido(self):
+        self.assertEqual(datos.pedido('00012', 10), '00012')
+        self.assertEqual(datos.pedido('00012', 4), 12)
+        with self.assertRaises(ValueError):
+            datos.pedido('12a', 4)
