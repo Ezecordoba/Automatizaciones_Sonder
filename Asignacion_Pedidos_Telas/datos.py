@@ -98,6 +98,16 @@ def leer(db, sql, params):
         rs.Close()
 
 
+def buscar_en_hilo(filtros):
+    # DAO necesita inicialización COM propia en cada hilo de trabajo.
+    import pythoncom
+    pythoncom.CoInitialize()
+    try:
+        return buscar(filtros)
+    finally:
+        pythoncom.CoUninitialize()
+
+
 def buscar(filtros):
     with conexion() as (_, db, aud):
         tabla, cols, tipos = esquema(db)

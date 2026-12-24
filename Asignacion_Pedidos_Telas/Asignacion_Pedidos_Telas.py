@@ -1,3 +1,5 @@
+from queue import Empty, Queue
+from threading import Thread
 import tkinter as tk
 from tkinter import ttk, messagebox
 import datos
@@ -31,6 +33,7 @@ class Panel(tk.Tk):
     def __init__(self, usuario=None):
         super().__init__()
         if usuario is None:
+            import pythoncom  # Inicializa COM en el hilo principal antes de crear trabajadores.
             import win32api
             usuario = win32api.GetUserName()
         self.usuario = usuario
@@ -70,7 +73,11 @@ class Panel(tk.Tk):
         self.bind('<Button-5>', self.rueda)
         for tecla, paso in [('Prior', -1), ('Next', 1), ('Home', -999999), ('End', 999999)]:
             self.cv.bind('<'+tecla+'>', lambda e, p=paso: self.desplazar(0, p*self.capacidad))
-        self.after(150, self.buscar)
+        self.estado = 'Ingresá filtros o pulsá Buscar para ver todo el stock.'
+        self.consulta = None
+        self.pendiente = None
+        self.sondeo = None
+        self.entradas[0].focus_set()
 
     def caja(self, x, y, w, h, color, radio=0, borde=None):
         if not radio:
@@ -161,7 +168,7 @@ class Panel(tk.Tk):
         self.topes[0] = max(0, n-self.capacidad)
         inicio = self.inicio[0] = min(self.inicio[0], self.topes[0])
         if not n:
-            self.texto(x+20*s, 300*s, 'Sin resultados', 14, SUAVE)
+            self.texto(x+20*s, 300*s, self.estado, 14, SUAVE)
         for j, fila in enumerate(self.filas[inicio:inicio+self.capacidad]):
             i = inicio+j
             y = 275*s+j*alto
@@ -259,17 +266,67 @@ class Panel(tk.Tk):
     def limpiar(self):
         for e in self.entradas[:3]:
             e.delete(0, 'end')
-        self.buscar()
+        self.pendiente = None
+        self.vaciar('Ingresá filtros o pulsá Buscar para ver todo el stock.')
 
-    def buscar(self, *_):
+    def vaciar(self, estado):
+        self.estado = estado
         self.filas = []
         self.marcadas.clear()
         self.inicio = [0, 0]
-        try:
-            self.filas, self.tipo = datos.buscar([e.get().strip() for e in self.entradas[:3]])
-        except Exception as exc:
-            messagebox.showerror('No se pudo consultar el stock', str(exc))
         self.actualizar()
+
+    def buscar(self, *_):
+        filtros = tuple(e.get().strip() for e in self.entradas[:3])
+        self.pendiente = filtros
+        self.vaciar('Consultando stock…')
+        if self.consulta is None:
+            self.iniciar(filtros)
+
+    def iniciar(self, filtros):
+        # Solo se pasan datos simples entre hilos. Tk queda en el principal.
+        salida = Queue()
+        self.consulta = (filtros, salida)
+
+        def consultar():
+            try:
+                salida.put((datos.buscar_en_hilo(filtros), None))
+            except Exception as exc:
+                salida.put((None, str(exc)))
+
+        Thread(target=consultar, daemon=True).start()
+        self.sondeo = self.after(40, self.recibir)
+
+    def recibir(self):
+        filtros, salida = self.consulta
+        try:
+            resultado, error = salida.get_nowait()
+        except Empty:
+            self.sondeo = self.after(40, self.recibir)
+            return
+        self.consulta = self.sondeo = None
+        # Una búsqueda nueva sustituye a la anterior sin abrir dos sesiones DAO.
+        if self.pendiente is None:
+            return
+        if filtros != self.pendiente:
+            self.iniciar(self.pendiente)
+            return
+        self.pendiente = None
+        if filtros != tuple(e.get().strip() for e in self.entradas[:3]):
+            self.vaciar('Los filtros cambiaron. Pulsá Buscar para actualizar.')
+            return
+        if error is not None:
+            self.vaciar('No se pudo consultar el stock.')
+            messagebox.showerror('No se pudo consultar el stock', error)
+            return
+        self.filas, self.tipo = resultado
+        self.estado = 'Sin resultados'
+        self.actualizar()
+
+    def destroy(self):
+        if self.sondeo is not None:
+            self.after_cancel(self.sondeo)
+        super().destroy()
 
     def alternar(self, i):
         self.marcadas.symmetric_difference_update([i])

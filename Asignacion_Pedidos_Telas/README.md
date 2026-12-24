@@ -16,3 +16,7 @@ Probá con dos partidas, una con pedido previo. Confirmá el nuevo número y rev
 Se priorizan stock_materiaprima y cod_material. También se reconocen stock_materia_prima y cod_materia. Se valida que material, sub, color y partida identifiquen una fila y que coincida el pedido anterior. Las dos MDB participan en una transacción del mismo Workspace DAO. La auditoría conserva los códigos y pedidos como texto.
 
 Las pruebas con python -m unittest usan SQLite en memoria para validar la lógica de lote. La integración DAO y el ejecutable se verifican en Windows.
+
+## Inicio y búsqueda
+
+La ventana abre sin consultar Access. Completá los filtros y pulsá Enter o Buscar. Buscar sin filtros trae todo el stock. Limpiar quita filtros, resultados y selección sin iniciar una consulta. Mientras aparece «Consultando stock…» podés seguir usando el formulario. Si pedís otra búsqueda, se procesa la última al terminar la consulta en curso. La primera consulta comprueba la tabla de auditoría.
