@@ -1,0 +1,5 @@
+# Mantener el árbol de carpetas sin publicar ningún archivo de tránsito.
+*
+!*/
+!.gitkeep
+!.gitignore

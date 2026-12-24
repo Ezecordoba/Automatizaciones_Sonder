@@ -1,0 +1,22 @@
+PRUEBAS REALIZADAS - v1
+Entorno: Linux, Python 3.12.16, PyMuPDF 1.26.6, Pillow 13.0.0.
+6 pruebas automatizadas ejecutadas; todas exitosas:
+- Belén: destino ausente, conservación de la entrada, reintento y actualización.
+- Sofía: conflicto de páginas vigentes y código sin identificar (no se distribuye).
+- Generación de 50 carpetas de tránsito, 150 relaciones y conservación de años previos.
+- Fallo simulado en segunda copia: original conservado y reintento correcto.
+- Sofía: anulación, actualización con y sin cambio de código, código de cuatro
+  bloques, ausencia de JPG previo, simulación y reingreso del mismo PDF.
+- PDF real: 15 páginas, 14 vigentes, 1 tachada; 14 JPG generados y 0 anulaciones,
+  porque el código de la página tachada también tiene una página vigente.
+
+Prueba integral en el entorno local aislado:
+- 102 rutas de destino distintas verificadas, 0 faltantes.
+- Simulación: 2 entradas analizadas, sin modificar orígenes ni destinos.
+- Aplicación: 2 PDF idénticos al original, 28 JPG de Sofía y 2 JPG de Belén.
+  Ambos archivos de tránsito eliminados. 0 errores.
+- INI de producción: sin cambios.
+
+Pendiente: validar instalación y ejecución con las bibliotecas seleccionadas para
+Python 3.8.10 x86 y Windows Server 2008 R2, validar más PDF de diferentes líneas
+y comprobar permisos y existencia de las rutas UNC reales.

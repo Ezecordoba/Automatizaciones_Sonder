@@ -1,0 +1,87 @@
+DISTRIBUCION DE FICHAS TECNICAS - INTEGRACION AL REPOSITORIO
+==========================================================
+
+Se reutiliza el entorno compartido del repositorio Automatizaciones_Sonder:
+    ..\.venv_38_32\Scripts\python.exe
+No es necesario crear un entorno virtual dentro de esta carpeta.
+
+La carpeta Distribucion_Fichas_Tecnicas interior es exclusivamente de tránsito.
+Tiene BELEN y SOFIA, BASICOS y los años 2026 y 2027 con sus temporadas y líneas.
+Los .gitkeep conservan las carpetas vacías en Git. Los PDF/JPG puestos en tránsito
+y las salidas, logs y configuración privada quedan excluidos del seguimiento.
+
+CONFIGURACION REAL
+------------------
+El repositorio es público. El INI de ejemplo tiene destinos ficticios.
+Copiar el INI privado configuracion_distribucion_fichas.ini (entregado aparte)
+a esta carpeta del proyecto. Su valor carpeta_transito debe ser
+    carpeta_transito = Distribucion_Fichas_Tecnicas
+Todos los destinos reales deben existir y ser accesibles desde el equipo.
+Se conserva el INI privado localmente, nunca debe publicarse en GitHub.
+
+INSTALACION
+-----------
+Si ya existe el entorno de la raíz, ejecutar Instalar_Dependencias.bat para agregar
+PyMuPDF y Pillow. Si aún no existe, usar Crear_Entorno.bat de la raíz.
+La compilación usa PyInstaller del entorno compartido (no vuelve a instalarlo).
+
+PRUEBAS LOCALES SIN SERVIDOR
+--------------------------
+    ..\.venv_38_32\Scripts\python.exe Preparar_Prueba.py
+
+Crea PRUEBA con tránsito, destinos locales e INI de prueba. Usa el INI privado si
+ya existe, o la plantilla pública si no existe. No escribe en rutas reales.
+Colocar copias de los archivos de prueba en las carpetas finales de tránsito
+de PRUEBA y ejecutar:
+
+    Ejecutar_Distribuidor.bat --config PRUEBA\configuracion_distribucion_fichas.ini --simular
+    Ejecutar_Distribuidor.bat --config PRUEBA\configuracion_distribucion_fichas.ini --aplicar
+
+La segunda instrucción elimina únicamente los archivos de tránsito locales
+que terminan de distribuirse exitosamente.
+Ver resultados en PRUEBA\Destinos y PRUEBA\Logs.
+
+USO REAL (tras validar)
+---------------------
+    Ejecutar_Distribuidor.bat --crear-estructura
+    Ejecutar_Distribuidor.bat --verificar-rutas
+    Ejecutar_Distribuidor.bat --simular
+    Ejecutar_Distribuidor.bat --aplicar
+
+Sin argumentos, el programa simula. --aplicar modifica destinos y elimina originales
+solo tras completar todas las operaciones. --crear-estructura solo crea orígenes.
+El programa no crea carpetas de destino de producción.
+Los años de tránsito se crean dinámicamente y se conservan los anteriores.
+
+REGLAS
+------
+Belén: JPG/JPEG original a sus dos destinos; conserva nombre y contenido.
+Sofía: PDF completo a dos destinos; un JPG por página vigente a dos destinos.
+Detecta código principal rojo y líneas diagonales. Si un código solo tiene páginas
+tachadas, renombra el JPG previo a _eliminado.jpg (si no existe, informa aviso).
+Si hay una página vigente, usa esa página. Si hay varias vigentes o no se identifica
+el código, registra el error y conserva el PDF. No realiza OCR. El código de cuatro
+bloques se admite preventivamente, pendiente de confirmar con más PDF reales.
+La reactivación de anulados no forma parte del proceso.
+Copias comprobadas por hash, sustitución segura y reintento si falla un destino.
+Si falla un archivo, se posponen archivos posteriores con destinos compartidos
+en esa ejecución para no invertir el orden de actualizaciones.
+Los archivos no soportados y fuera de las carpetas finales se registran.
+
+Ajustes opcionales en [GENERAL] del INI privado:
+    jpg_lado_mayor = 2048
+    jpg_calidad = 95
+    segundos_estabilidad = 30
+
+COMPILACION Y TAREA PROGRAMADA
+------------------------------
+Ejecutar Compilar_32bits_ONEDIR.bat en Windows con el entorno compartido.
+Genera Distribuidor_Fichas\Distribuidor_Fichas.exe y sus bibliotecas, al mismo
+nivel que la carpeta de tránsito. Conservar el directorio ONEDIR completo.
+El ejecutable lee por defecto el INI privado junto al directorio ONEDIR
+(o junto al EXE si se copia a una ubicación independiente con su INI).
+Programar la tarea con argumento --aplicar después de probar, intervalo sugerido
+de un minuto, cuenta con permisos a UNC y sin iniciar una segunda instancia.
+
+No se ha compilado ni validado todavía el ejecutable en Windows Server 2008 R2.
+Las pruebas locales de Python no garantizan compatibilidad de las DLL en el servidor.

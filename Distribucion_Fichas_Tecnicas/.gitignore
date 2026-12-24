@@ -1,0 +1,9 @@
+# La configuración real de red, archivos de trabajo y salidas no se publican.
+/configuracion_distribucion_fichas.ini
+/Logs/
+/PRUEBA/
+/.distribuidor.lock
+/__pycache__/
+/build_Distribuidor_32bits_ONEDIR/
+/Distribuidor_Fichas/
+/Distribuidor_Fichas.spec

@@ -22,7 +22,7 @@ if errorlevel 1 (
 "%PY%" -m pip install --upgrade "pip<25" "setuptools<76" wheel || goto error
 "%PY%" -m pip install -r requirement.txt || goto error
 "%PY%" -m pip check || goto error
-"%PY%" -c "import tkinter, customtkinter, openpyxl, odf, requests, dbf, numpy, pandas, pyodbc, win32com.client, pywintypes, PyInstaller; print('Dependencias de Python verificadas.')"
+"%PY%" -c "import tkinter, customtkinter, openpyxl, odf, requests, dbf, numpy, pandas, pyodbc, win32com.client, pywintypes, PyInstaller, fitz; from PIL import Image, ImageCms; print('Dependencias de Python verificadas.')"
 if errorlevel 1 goto error
 "%PY%" -c "import pyodbc; print('ODBC Access x86 disponible.' if any('access' in d.lower() and 'mdb' in d.lower() for d in pyodbc.drivers()) else 'AVISO: falta el controlador ODBC de Access de 32 bits para MDB.')"
 if errorlevel 1 goto error
