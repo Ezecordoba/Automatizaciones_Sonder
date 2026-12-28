@@ -241,7 +241,7 @@ def normalizar_codigo(texto, historico=False):
 
 
 def identidades_jpg(nombre):
-    """Posibles (código, anulado) de un nombre anterior. No adivinar ambigüedades."""
+    """Posibles (código, anulado) de un nombre JPG. No adivinar ambigüedades."""
     texto = unicodedata.normalize("NFC", nombre).upper().strip()
     separado = re.search(r"[ _-]+ELIMINADO$", texto)
     if separado:
@@ -259,9 +259,18 @@ def identidades_jpg(nombre):
     return resultados
 
 
-def planificar_jpgs(destinos, jpgs, anulaciones):
+def identificar_jpg_entrada(src):
+    """Belén indica el código y la anulación en el nombre del archivo."""
+    identidades = identidades_jpg(src.stem)
+    if len(identidades) != 1:
+        motivo = "NOMBRE JPG DE ENTRADA AMBIGUO" if identidades else "CODIGO JPG DE ENTRADA NO RECONOCIDO"
+        raise ValueError(motivo + " | " + str(src))
+    return identidades[0]
+
+
+def planificar_jpgs(destinos, vigentes, anulaciones, usuario="SOFIA"):
     """Revisar TODOS los destinos antes de copiar el PDF o modificar un JPG."""
-    codigos = set(jpgs) | set(anulaciones)
+    codigos = set(vigentes) | set(anulaciones)
     plan = []
     for carpeta in destinos:
         encontrados = defaultdict(list)
@@ -282,10 +291,11 @@ def planificar_jpgs(destinos, jpgs, anulaciones):
                 raise ValueError("CONFLICTO JPG | {} | {}".format(
                     codigo, " | ".join(str(a) for a, _ in coincidencias)))
             previo, anulado = coincidencias[0] if coincidencias else (None, False)
-            vigente = codigo in jpgs
+            vigente = codigo in vigentes
             if vigente and anulado:
                 # No hay reactivación de prendas anuladas en este proceso.
-                raise ValueError("PRODUCTO ANULADO CON PAGINA VIGENTE | " + str(previo))
+                mensaje = "PRODUCTO ANULADO CON JPG VIGENTE" if usuario == "BELEN" else "PRODUCTO ANULADO CON PAGINA VIGENTE"
+                raise ValueError(mensaje + " | " + str(previo))
             objetivo = carpeta / (codigo + (".jpg" if vigente else "_eliminado.jpg"))
             # Si el nombre objetivo existe con otra identidad o tipo, no sobrescribir.
             if objetivo.exists() and (previo is None or not objetivo.samefile(previo)):
@@ -330,12 +340,15 @@ def renombrar_jpg(previo, objetivo, aplicar):
         raise OSError("No se pudo verificar el renombrado: " + str(objetivo))
 
 
-def aplicar_plan_jpgs(plan, jpgs, aplicar):
+def aplicar_plan_jpgs(plan, imagenes, aplicar):
+    """Sofía aporta imágenes vigentes; Belén aporta el JPG recibido, también si está anulado."""
     for codigo, previo, objetivo, vigente in plan:
-        if vigente:
+        if codigo in imagenes:
             if previo is not None:
                 renombrar_jpg(previo, objetivo, aplicar)
-            copiar_seguro(jpgs[codigo], objetivo, aplicar)
+            copiar_seguro(imagenes[codigo], objetivo, aplicar)
+        elif vigente:
+            raise ValueError("Falta JPG para código vigente: " + codigo)
         elif previo is None:
             LOG.warning("ANULACION SIN JPG PREVIO | %s", objetivo)
         elif previo.name == objetivo.name:
@@ -521,9 +534,12 @@ def procesar(src, usuario, ds, ajustes, aplicar):
         verificar_destinos(ds)
         if usuario == "BELEN":
             verificar_jpg(copia)
+            codigo, anulado = identificar_jpg_entrada(src)
+            LOG.info("JPG BELEN | %s | %s", codigo, "ANULADO" if anulado else "VIGENTE")
+            plan = planificar_jpgs(ds["jpg"], [] if anulado else [codigo],
+                                   [codigo] if anulado else [], usuario="BELEN")
             verificar_origen(src, before, digest)
-            for d in ds["jpg"]:
-                copiar_seguro(copia, d / src.name, aplicar, digest)
+            aplicar_plan_jpgs(plan, {codigo: copia}, aplicar)
         else:
             jpgs, anulaciones = analizar_pdf(copia, work, ajustes)
             plan = planificar_jpgs(ds["jpg"], jpgs, anulaciones)

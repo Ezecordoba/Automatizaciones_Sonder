@@ -257,6 +257,86 @@ class Pruebas(unittest.TestCase):
                 self.assertEqual(list(p.iterdir()), [])
             pdf.unlink()
 
+    def test_belen_normaliza_y_conserva_bytes(self):
+        jpg = self.inbox/"123 A1 ZZ Niños c=007.JPEG"
+        Image.new("RGB", (47, 19), "red").save(jpg, "JPEG", quality=72)
+        original = jpg.read_bytes()
+        self.previous("123 a1 zz c=007 niños.jpg")
+        self.previous("123 A1 ZZ C=008 NIÑOS.jpg")
+        self.previous("123 A1 ZZ C=007 NIÑA.jpg")
+        self.previous("123 A1 ZZ.jpg")
+        ds = {"jpg": self.ds["jpg"], "pdf": []}
+        antes = {p: p.read_bytes() for carpeta in ds["jpg"] for p in carpeta.iterdir()}
+        d.procesar(jpg, "BELEN", ds, self.ajustes, False)
+        self.assertTrue(jpg.exists())
+        self.assertEqual(antes, {p: p.read_bytes() for carpeta in ds["jpg"] for p in carpeta.iterdir()})
+        d.procesar(jpg, "BELEN", ds, self.ajustes, True)
+        self.assertFalse(jpg.exists())
+        nombre = "123 A1 ZZ C=007 NIÑOS.jpg"
+        for carpeta in ds["jpg"]:
+            self.assertEqual({p.name for p in carpeta.iterdir()},
+                             {nombre, "123 A1 ZZ C=008 NIÑOS.jpg",
+                              "123 A1 ZZ C=007 NIÑA.jpg", "123 A1 ZZ.jpg"})
+            self.assertEqual((carpeta/nombre).read_bytes(), original)
+            for ajeno in ("123 A1 ZZ C=008 NIÑOS.jpg", "123 A1 ZZ C=007 NIÑA.jpg", "123 A1 ZZ.jpg"):
+                self.assertEqual((carpeta/ajeno).read_bytes(), antes[carpeta/ajeno])
+
+    def test_belen_anula_con_imagen_recibida_y_reintenta(self):
+        jpg = self.inbox/"123 A1 ZZ niña c=KD eliminado.JPG"
+        Image.new("RGB", (40, 20), "red").save(jpg, "JPEG")
+        original = jpg.read_bytes()
+        self.previous("123 a1 zz c=KD niña.jpg")
+        ds = {"jpg": self.ds["jpg"], "pdf": []}
+        # Un destino vigente y otro ya anulado con nombre histórico.
+        carpeta = ds["jpg"][1]
+        (carpeta/"123 a1 zz c=KD niña.jpg").rename(carpeta/"123 A1 ZZ NIÑA c=KD eliminado.JPG")
+        d.procesar(jpg, "BELEN", ds, self.ajustes, True)
+        nombre = "123 A1 ZZ C=KD NIÑA_eliminado.jpg"
+        for carpeta in ds["jpg"]:
+            self.assertEqual({p.name for p in carpeta.iterdir()}, {nombre})
+            self.assertEqual((carpeta/nombre).read_bytes(), original)
+        jpg.write_bytes(original)
+        d.procesar(jpg, "BELEN", ds, self.ajustes, True)
+        self.assertFalse(jpg.exists())
+        # Un JPG ya marcado como eliminado puede distribuirse sin copia previa.
+        nuevo = self.inbox/"456 A1 ZZ NIÑO eliminado.jpg"
+        nuevo.write_bytes(original)
+        d.procesar(nuevo, "BELEN", ds, self.ajustes, True)
+        for carpeta in ds["jpg"]:
+            self.assertEqual((carpeta/"456 A1 ZZ NIÑO_eliminado.jpg").read_bytes(), original)
+
+    def test_belen_conflicto_en_segundo_destino_no_modifica_primero(self):
+        jpg = self.inbox/"123 A1 ZZ c=007 NIÑOS.jpg"
+        Image.new("RGB", (40, 20), "red").save(jpg, "JPEG")
+        self.previous("123 a1 zz niños c=007.jpg")
+        Image.new("RGB", (32, 32), "green").save(self.ds["jpg"][1]/"123 A1 ZZ C=007 NIÑOS_eliminado.jpg")
+        ds = {"jpg": self.ds["jpg"], "pdf": []}
+        antes = {p: p.read_bytes() for carpeta in ds["jpg"] for p in carpeta.iterdir()}
+        for aplicar in (False, True):
+            with self.assertRaisesRegex(ValueError, "CONFLICTO JPG"):
+                d.procesar(jpg, "BELEN", ds, self.ajustes, aplicar)
+            self.assertTrue(jpg.exists())
+            self.assertEqual(antes, {p: p.read_bytes() for carpeta in ds["jpg"] for p in carpeta.iterdir()})
+
+    def test_belen_nombre_no_reconocido_ambiguo_y_no_reactivacion(self):
+        ds = {"jpg": self.ds["jpg"], "pdf": []}
+        for nombre, motivo in (("producto.jpg", "CODIGO JPG DE ENTRADA NO RECONOCIDO"),
+                                ("123 A1 ZZ C=KDeliminado.jpg", "NOMBRE JPG DE ENTRADA AMBIGUO")):
+            jpg = self.inbox/nombre
+            Image.new("RGB", (40, 20), "red").save(jpg, "JPEG")
+            with self.assertRaisesRegex(ValueError, motivo):
+                d.procesar(jpg, "BELEN", ds, self.ajustes, True)
+            self.assertTrue(jpg.is_file())
+            self.assertTrue(all(not list(p.iterdir()) for p in ds["jpg"]))
+        self.previous("123 A1 ZZ NIÑO eliminado.jpg")
+        jpg = self.inbox/"123 A1 ZZ NIÑO.jpg"
+        Image.new("RGB", (40, 20), "red").save(jpg, "JPEG")
+        with self.assertRaisesRegex(ValueError, "PRODUCTO ANULADO CON JPG VIGENTE"):
+            d.procesar(jpg, "BELEN", ds, self.ajustes, True)
+        self.assertTrue(jpg.exists())
+        for carpeta in ds["jpg"]:
+            self.assertEqual({p.name for p in carpeta.iterdir()}, {"123 A1 ZZ NIÑO eliminado.jpg"})
+
     def test_belen_destino_faltante_reintento_y_actualizacion(self):
         jpg=self.inbox/"051 R1 FP 04.jpg"
         Image.new("RGB",(40,20),"red").save(jpg,"JPEG")
@@ -276,7 +356,7 @@ class Pruebas(unittest.TestCase):
 
     def test_fallo_en_mitad_reintento(self):
         from unittest.mock import patch
-        jpg=self.inbox/"producto.jpg"
+        jpg=self.inbox/"123 A1 ZZ.jpg"
         Image.new("RGB",(40,20),"green").save(jpg,"JPEG")
         ds={"jpg":self.ds["jpg"],"pdf":[]}
         original=d.copiar_seguro
