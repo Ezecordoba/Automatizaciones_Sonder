@@ -147,11 +147,14 @@ def buscar(filtros):
     with conexion() as (_, db, aud):
         tabla, cols, tipos = esquema(db)
         disponibles = nombres(db.TableDefs.Item(tabla).Fields)
-        if not {'ancho', 'baño'} <= disponibles:
-            raise ValueError('Revisá los campos Ancho y baño de ' + tabla)
+        faltantes = {'ancho', 'baño', 'stock_aduanero', 'tubos'} - disponibles
+        if faltantes:
+            raise ValueError('Faltan campos en {}: {}'.format(tabla, ', '.join(sorted(faltantes))))
         where, params = condiciones_busqueda(cols, tipos, filtros)
         # Los cinco primeros campos conservan el formato usado al guardar.
         campos = ','.join('[{}]'.format(c) for c in cols + ['Ancho', 'baño'])
+        suma = '([stock_aduanero] + [tubos])'
+        campos += ', IIf({0} > 0, {0}, 0) AS [peso_st]'.format(suma)
         sql = 'SELECT {} FROM [{}] WHERE {} ORDER BY [partida]'.format(campos, tabla, where)
         return list(leer(db, sql, params)), tipos[-1]
 

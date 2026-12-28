@@ -92,10 +92,20 @@ class Filtros(unittest.TestCase):
     def test_buscar_campo_baño(self):
         esquema = ('stock_materiaprima', list(datos.CAMPOS), [10, 10, 10, 4, 4])
         with patch.object(datos, 'conexion') as conexion, patch.object(datos, 'esquema', return_value=esquema), \
-                patch.object(datos, 'nombres', return_value={'ancho', 'baño'}), patch.object(datos, 'leer') as leer:
+                patch.object(datos, 'nombres', return_value={'ancho', 'baño', 'stock_aduanero', 'tubos'}), patch.object(datos, 'leer') as leer:
             conexion.return_value.__enter__.return_value = (None, conexion, None)
             datos.buscar([''] * 4)
             self.assertIn('[Ancho],[baño]', leer.call_args.args[1])
+
+            sql = leer.call_args.args[1]
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.create_function('IIf', 3, lambda cond, si, no: si if cond else no)
+        db.execute('CREATE TABLE stock_materiaprima (' + ','.join(datos.CAMPOS) +
+                   ', Ancho, baño, stock_aduanero, tubos)')
+        db.executemany('INSERT INTO stock_materiaprima (partida,stock_aduanero,tubos) VALUES (?,?,?)',
+                       [(1, 10.5, 2), (2, -4, 1), (3, 5, -5), (4, None, 3), (5, -1, 4)])
+        self.assertEqual([fila[7] for fila in db.execute(sql)], [12.5, 0, 0, 0, 3])
 
 
 class Configuracion(unittest.TestCase):
