@@ -96,3 +96,22 @@ class Filtros(unittest.TestCase):
             conexion.return_value.__enter__.return_value = (None, conexion, None)
             datos.buscar([''] * 4)
             self.assertIn('[Ancho],[baño]', leer.call_args.args[1])
+
+
+class Configuracion(unittest.TestCase):
+    def test_rutas_con_acentos(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        ruta = r'C:\Producción\Año\gesinaN.mdb'
+        texto = (';' + 'x'*240 + 'ón\r\n[ACCESS]\r\nruta_mdb = ' + ruta +
+                 '\r\nruta_mdb_auditoria = Auditoría.mdb\r\n')
+        with TemporaryDirectory() as carpeta:
+            ini = Path(carpeta) / 'configuracion.ini'
+            for formato in ('cp1252', 'utf-8', 'utf-8-sig', 'utf-16'):
+                with self.subTest(formato=formato):
+                    original = texto.encode(formato)
+                    ini.write_bytes(original)
+                    cfg = datos.leer_configuracion(ini)['ACCESS']
+                    self.assertEqual(cfg['ruta_mdb'], ruta)
+                    self.assertEqual(cfg['ruta_mdb_auditoria'], 'Auditoría.mdb')
+                    self.assertEqual(ini.read_bytes(), original)

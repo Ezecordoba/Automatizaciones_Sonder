@@ -67,3 +67,7 @@ ruta_mdb_auditoria = Auditoria.mdb
 ### Pruebas
 
 Desde esta carpeta ejecutá `..\.venv_38_32\Scripts\python.exe -m unittest -v`. El archivo `test_datos.py` verifica filtros y cambios de lote con SQLite en memoria. `test_panel.py` simula búsquedas, selección entre filtros y guardados con interfaz gráfica. Estas pruebas no modifican las bases reales. Para comprobar el controlador DAO y los nombres de los campos, usá las copias de Windows indicadas arriba.
+
+### Error de codificación al buscar
+
+El programa admite configuracion.ini en UTF-8 con o sin BOM, ANSI de Windows occidental (CP1252) y UTF-16 con BOM. Si una versión anterior muestra un error de UTF-8, hacé una copia del INI junto al ejecutable y guardá el original como UTF-8 desde el Bloc de notas. Comprobá que se mantengan los acentos y la extensión .ini. No hace falta modificar las bases.

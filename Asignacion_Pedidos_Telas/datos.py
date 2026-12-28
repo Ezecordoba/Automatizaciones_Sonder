@@ -20,11 +20,24 @@ def motor():
     raise RuntimeError('No se encontró DAO de 32 bits para Access.')
 
 
+def leer_configuracion(ruta):
+    contenido = ruta.read_bytes()
+    if contenido.startswith((b'\xff\xfe', b'\xfe\xff')):
+        texto = contenido.decode('utf-16')
+    else:
+        try:
+            texto = contenido.decode('utf-8-sig')
+        except UnicodeDecodeError:
+            # El Bloc de notas clásico usa ANSI en Windows en español.
+            texto = contenido.decode('cp1252')
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.read_string(texto, source=str(ruta))
+    return cfg
+
+
 @contextmanager
 def conexion():
-    cfg = configparser.ConfigParser(interpolation=None)
-    with (BASE / 'configuracion.ini').open(encoding='utf-8-sig') as archivo:
-        cfg.read_file(archivo)
+    cfg = leer_configuracion(BASE / 'configuracion.ini')
     rutas = [BASE / cfg['ACCESS'][k] for k in ('ruta_mdb', 'ruta_mdb_auditoria')]
     for ruta in rutas:
         if not ruta.is_file():
