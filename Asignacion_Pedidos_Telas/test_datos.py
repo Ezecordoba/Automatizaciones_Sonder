@@ -105,7 +105,13 @@ class Filtros(unittest.TestCase):
                    ', Ancho, baño, stock_aduanero, tubos)')
         db.executemany('INSERT INTO stock_materiaprima (partida,stock_aduanero,tubos) VALUES (?,?,?)',
                        [(1, 10.5, 2), (2, -4, 1), (3, 5, -5), (4, None, 3), (5, -1, 4), (6, 0, 10)])
-        self.assertEqual([(fila[3], fila[7]) for fila in db.execute(sql)], [(1, 12.5), (3, 0)])
+        self.assertEqual([(fila[3], fila[7]) for fila in db.execute(sql)], [(3, 0), (1, 12.5)])
+        db.execute('DELETE FROM stock_materiaprima')
+        db.executemany('INSERT INTO stock_materiaprima '
+                       '(cod_material,cod_sub,cod_color,partida,stock_aduanero,tubos) VALUES (?,?,?,?,1,0)',
+                       [('002','01','01',99), ('001','02','01',88), ('001','01','02',77),
+                        ('001','01','01',9), ('001','01','01',12)])
+        self.assertEqual([fila[3] for fila in db.execute(sql)], [12, 9, 77, 88, 99])
 
 
 class Configuracion(unittest.TestCase):
