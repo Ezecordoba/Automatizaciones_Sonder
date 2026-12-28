@@ -108,13 +108,38 @@ def buscar_en_hilo(filtros):
         pythoncom.CoUninitialize()
 
 
+def condiciones_busqueda(cols, tipos, filtros):
+    partes, params = [], {}
+    for col, tipo, texto in zip(cols[:4], tipos, filtros):
+        if not texto.strip():
+            continue
+        valores = [v.strip() for v in texto.split(',') if v.strip()]
+        if not valores:
+            raise ValueError('Ingresá al menos un valor en ' + col)
+        if tipo not in (10, 12):
+            try:
+                valores = [int(v) for v in valores]
+            except ValueError:
+                raise ValueError('El campo {} requiere números enteros.'.format(col))
+        referencias = []
+        for valor in dict.fromkeys(valores):
+            nombre = 'filtro' + str(len(params))
+            params[nombre] = valor
+            referencias.append('[' + nombre + ']')
+        partes.append('[{}] IN ({})'.format(col, ','.join(referencias)))
+    return ' AND '.join(partes) or '1=1', params
+
+
 def buscar(filtros):
     with conexion() as (_, db, aud):
         tabla, cols, tipos = esquema(db)
-        criterios = {c: v if t in (10, 12) else int(v)
-                     for c, t, v in zip(cols, tipos, filtros) if v}
-        where, params = condicion(criterios, criterios.values())
-        sql = 'SELECT {} FROM [{}] WHERE {} ORDER BY [partida]'.format(','.join(cols), tabla, where)
+        disponibles = nombres(db.TableDefs.Item(tabla).Fields)
+        if not {'ancho', 'baños'} <= disponibles:
+            raise ValueError('Revisá los campos Ancho y baños de ' + tabla)
+        where, params = condiciones_busqueda(cols, tipos, filtros)
+        # Los cinco primeros campos conservan el formato usado al guardar.
+        campos = ','.join('[{}]'.format(c) for c in cols + ['Ancho', 'baños'])
+        sql = 'SELECT {} FROM [{}] WHERE {} ORDER BY [partida]'.format(campos, tabla, where)
         return list(leer(db, sql, params)), tipos[-1]
 
 

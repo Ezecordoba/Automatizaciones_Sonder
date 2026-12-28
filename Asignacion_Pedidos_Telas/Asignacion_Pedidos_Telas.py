@@ -1,3 +1,4 @@
+from collections import Counter
 from queue import Empty, Queue
 from threading import Thread
 import tkinter as tk
@@ -46,6 +47,8 @@ class Panel(tk.Tk):
         self.cv.pack(fill='both', expand=True)
         self.filas, self.marcadas, self.tipo = [], set(), 10
         self.orden = []
+        self.fuera = 0
+        self.filtro_activo = None
         self.pedidos, self.con_pedido = {}, 0
         self.inicio = [0, 0]
         self.topes = [0, 0]
@@ -53,11 +56,11 @@ class Panel(tk.Tk):
         self.guardadas = 0
         self.entradas = []
         self.numero = tk.StringVar()
-        for i in range(4):
+        for i in range(5):
             e = tk.Entry(self.cv, bd=0, highlightthickness=0, bg=CAMPO, fg=TEXTO,
                          insertbackground=TEXTO, selectbackground=AZUL,
-                         textvariable=self.numero if i == 3 else None)
-            e.bind('<Return>', self.asignar if i == 3 else self.buscar)
+                         textvariable=self.numero if i == 4 else None)
+            e.bind('<Return>', self.asignar if i == 4 else self.buscar)
             e.bind('<FocusIn>', self.dibujar)
             e.bind('<FocusOut>', self.dibujar)
             e.bind('<KeyRelease>', self.dibujar)
@@ -110,7 +113,7 @@ class Panel(tk.Tk):
         foco = self.focus_get() == e
         self.caja(x, y, w, 38*s, CAMPO, 7*s, AZUL if foco else BORDE)
         self.zona(x, y, w, 38*s, e.focus_set)
-        if idx < 3 and not e.get() and not foco:
+        if idx < 4 and not e.get() and not foco:
             self.texto(x+16*s, y+19*s, 'Todos', 14, '#858b94')
             # Mantener el campo accesible con el tabulador.
             e.place(x=x+w-9*s, y=y+10*s, width=1, height=16*s)
@@ -141,8 +144,8 @@ class Panel(tk.Tk):
         self.texto(x+65*s, 51*s, self.title(), 26, TEXTO, True)
         self.texto(der, 51*s, 'Usuario · '+self.usuario, 14, VERDE, ancla='e')
         self.caja(x, 92*s, der-x, 87*s, PANEL, 12*s, BORDE)
-        ancho = (der-x-254*s)/3
-        for i, titulo in enumerate(datos.CAMPOS[:3]):
+        ancho = (der-x-268*s)/4
+        for i, titulo in enumerate(datos.CAMPOS[:4]):
             self.campo(i, x+13*s+i*(ancho+14*s), 128*s, ancho, titulo)
         self.boton(der-198*s, 127*s, 86*s, 'Limpiar', self.limpiar)
         self.boton(der-98*s, 127*s, 85*s, 'Buscar', self.buscar, True)
@@ -156,32 +159,39 @@ class Panel(tk.Tk):
         ancho = der-x
         self.caja(x, 193*s, ancho, self.fin-193*s, PANEL, 12*s, BORDE)
         self.texto(x+20*s, 218*s, 'Partidas en stock', 15, TEXTO, True)
-        self.texto(der-20*s, 218*s, f'{n} resultados', 14, VERDE, ancla='e')
+        activos = n - self.fuera
+        k -= self.fuera
+        cuenta = f'{activos} resultados' if activos else self.estado
+        if self.fuera:
+            if len(cuenta) > 32:
+                cuenta = 'Sin filtro activo'
+            cuenta += f'  ·  {self.fuera} fuera del filtro'
+        self.texto(der-20*s, 218*s, cuenta, 13, VERDE, ancla='e')
         self.caja(x+1, 243*s, ancho-2, 32*s, CAB)
-        centros = [x+ancho*(j+.5)/6 for j in range(6)]
-        for cx, titulo in zip(centros, datos.CAMPOS[:3]+('Partida', 'Nº pedido actual')):
-            self.texto(cx, 259*s, titulo, 14, '#bbcbe2', True, 'center')
-        self.casilla(centros[5], 259*s, 0 if not k else 1 if k == n else 2)
-        self.zona(der-ancho/6, 243*s, ancho/6, 32*s, self.todas)
+        centros = [x+ancho*(j+.5)/8 for j in range(8)]
+        for cx, titulo in zip(centros, datos.CAMPOS[:3]+('Partida', 'Nº pedido', 'ancho_util', 'baño')):
+            self.texto(cx, 259*s, titulo, 13, '#bbcbe2', True, 'center')
+        self.casilla(centros[7], 259*s, 0 if not k else 1 if k == activos else 2)
+        self.zona(der-ancho/8, 243*s, ancho/8, 32*s, self.todas)
         alto = 32*s
         self.capacidad = max(1, int((self.fin-275*s)/alto))
         self.topes[0] = max(0, n-self.capacidad)
         inicio = self.inicio[0] = min(self.inicio[0], self.topes[0])
-        if not n:
-            self.texto(x+20*s, 300*s, self.estado, 14, SUAVE)
         for j, fila in enumerate(self.filas[inicio:inicio+self.capacidad]):
             i = inicio+j
             y = 275*s+j*alto
             activo = i in self.marcadas
             if activo:
                 self.caja(x+1, y, ancho-2, alto, '#203e67')
+            if i < self.fuera:
+                self.caja(x+1, y, 3*s, alto, VERDE)
             self.caja(x+1, y+alto-1, ancho-2, 1, '#344155')
             for col, valor in enumerate(fila):
                 vacio = valor in (None, '')
                 texto = mostrar(valor) if col == 4 else '' if vacio else str(valor)
                 self.texto(centros[col], y+alto/2, texto, 15,
                            SUAVE if vacio else TEXTO, ancla='center')
-            self.casilla(centros[5], y+alto/2, activo)
+            self.casilla(centros[7], y+alto/2, activo)
             self.zona(x, y, ancho, alto, lambda idx=i: self.alternar(idx))
         self.barra(0, der, 275*s, self.fin-8*s, n, self.capacidad)
 
@@ -209,13 +219,13 @@ class Panel(tk.Tk):
         self.topes[1] = max(0, k-cap)
         inicio = self.inicio[1] = min(self.inicio[1], self.topes[1])
         for j, i in enumerate(self.orden[inicio:inicio+cap]):
-            partida, valor = self.filas[i][3:]
+            partida, valor = self.filas[i][3:5]
             y = (316+j*35)*s
             self.texto(izq, y, partida, 14, '#c7daf6')
             self.texto(d, y, mostrar(valor), 14, SUAVE if valor in ('', None) else AMBAR, True, 'e')
             self.caja(izq, y+17*s, d-izq, 1, BORDE)
         self.barra(1, der, 298*s, self.fin-145*s, k, cap)
-        self.campo(3, izq, self.fin-106*s, d-izq, 'Nuevo nº de pedido')
+        self.campo(4, izq, self.fin-106*s, d-izq, 'Nuevo nº de pedido')
         self.boton(izq, self.fin-57*s, d-izq, 'Asignar pedido', self.asignar, True)
 
     def barra(self, idx, der, y, fin, total, visibles):
@@ -264,20 +274,22 @@ class Panel(tk.Tk):
         self.dibujar()
 
     def limpiar(self):
-        for e in self.entradas[:3]:
+        for e in self.entradas[:4]:
             e.delete(0, 'end')
         self.pendiente = None
         self.vaciar('Ingresá filtros o pulsá Buscar para ver todo el stock.')
 
     def vaciar(self, estado):
         self.estado = estado
-        self.filas = []
-        self.marcadas.clear()
+        self.filtro_activo = None
+        self.filas = [self.filas[i] for i in self.orden]
+        self.fuera = len(self.filas)
+        self.marcadas = set(range(self.fuera))
         self.inicio = [0, 0]
         self.actualizar()
 
     def buscar(self, *_):
-        filtros = tuple(e.get().strip() for e in self.entradas[:3])
+        filtros = tuple(e.get().strip() for e in self.entradas[:4])
         self.pendiente = filtros
         self.vaciar('Consultando stock…')
         if self.consulta is None:
@@ -312,14 +324,35 @@ class Panel(tk.Tk):
             self.iniciar(self.pendiente)
             return
         self.pendiente = None
-        if filtros != tuple(e.get().strip() for e in self.entradas[:3]):
+        if filtros != tuple(e.get().strip() for e in self.entradas[:4]):
             self.vaciar('Los filtros cambiaron. Pulsá Buscar para actualizar.')
             return
         if error is not None:
             self.vaciar('No se pudo consultar el stock.')
             messagebox.showerror('No se pudo consultar el stock', error)
             return
-        self.filas, self.tipo = resultado
+        self.filtro_activo = filtros
+        resultados, self.tipo = resultado
+        # Emparejar por los datos originales, nunca por posición en la consulta.
+        # Si cambió el pedido, conservar la versión marcada para el control DAO.
+        elegidas = [self.filas[i] for i in self.orden]
+        faltan = Counter(f[:5] for f in elegidas)
+        coinciden = []
+        if faltan:
+            for i, fila in enumerate(resultados):
+                clave = fila[:5]
+                if faltan[clave]:
+                    coinciden.append(i)
+                    faltan[clave] -= 1
+        externas = []
+        for fila in elegidas:
+            if faltan[fila[:5]]:
+                externas.append(fila)
+                faltan[fila[:5]] -= 1
+        self.fuera = len(externas)
+        self.filas = externas + resultados
+        self.marcadas = set(range(self.fuera))
+        self.marcadas.update(self.fuera+i for i in coinciden)
         self.estado = 'Sin resultados'
         self.actualizar()
 
@@ -329,28 +362,37 @@ class Panel(tk.Tk):
         super().destroy()
 
     def alternar(self, i):
-        self.marcadas.symmetric_difference_update([i])
+        if i < self.fuera:
+            self.filas.pop(i)
+            self.fuera -= 1
+            self.marcadas = {j - (j > i) for j in self.marcadas if j != i}
+        else:
+            self.marcadas.symmetric_difference_update([i])
         self.actualizar()
 
     def todas(self):
         n = len(self.filas)
-        self.marcadas = set() if len(self.marcadas) == n else set(range(n))
+        if self.fuera == n:
+            return
+        self.marcadas = set(range(self.fuera if len(self.marcadas) == n else n))
         self.actualizar()
 
     def actualizar(self):
-        from collections import Counter
         self.orden = sorted(self.marcadas)
         self.pedidos = Counter(self.filas[i][4] for i in self.orden if self.filas[i][4] not in (None, ''))
         self.con_pedido = sum(self.pedidos.values())
         self.dibujar()
 
     def asignar(self, *_):
+        if self.consulta is not None:
+            messagebox.showinfo('Pedido', 'Esperá a que termine la búsqueda.')
+            return
         try:
             nuevo = datos.pedido(self.numero.get().strip(), self.tipo)
         except ValueError as exc:
             messagebox.showwarning('Pedido', str(exc))
             return
-        cambios = [self.filas[i] for i in self.orden if self.filas[i][4] != nuevo]
+        cambios = [self.filas[i][:5] for i in self.orden if self.filas[i][4] != nuevo]
         if not cambios:
             messagebox.showinfo('Pedido', 'No hay partidas seleccionadas con cambios.')
             return
@@ -365,8 +407,13 @@ class Panel(tk.Tk):
         else:
             self.guardadas += len(cambios)
             messagebox.showinfo('Asignación', 'Cambios y auditoría guardados.')
+            self.orden.clear()
+            self.marcadas.clear()
             self.numero.set('')
-        self.buscar()
+            if self.filtro_activo == tuple(e.get().strip() for e in self.entradas[:4]):
+                self.buscar()
+            else:
+                self.vaciar('Pulsá Buscar para consultar el stock.')
 
     def historial(self):
         try:

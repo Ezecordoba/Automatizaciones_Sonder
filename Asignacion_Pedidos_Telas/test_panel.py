@@ -75,3 +75,52 @@ class Pantalla(unittest.TestCase):
             with patch('tkinter.messagebox.askyesno', return_value=True), patch('tkinter.messagebox.showinfo'):
                 panel.asignar()
             guardar.assert_called_once_with([filas[-panel.capacidad]], 48216, 'demo')
+
+    def test_acumular_partidas(self):
+        a = ('001', '01', '07', 15, None, 150, 'B1')
+        b = ('013', '02', '08', 15, 18, 156, 'B2')
+        try:
+            panel = Panel('demo')
+        except tk.TclError as exc:
+            if 'display' in str(exc):
+                self.skipTest(str(exc))
+            raise
+        self.addCleanup(panel.destroy)
+        panel.update()
+
+        def buscar(codigo, filas):
+            panel.entradas[0].delete(0, 'end')
+            panel.entradas[0].insert(0, codigo)
+            with patch('datos.buscar_en_hilo', return_value=(filas, 4)):
+                panel.buscar()
+                self.esperar(panel)
+
+        buscar('001', [a])
+        panel.alternar(0)
+        buscar('013', [b])
+        self.assertEqual(panel.filas, [a, b])
+        self.assertEqual(panel.fuera, 1)
+        panel.todas()
+        panel.todas()
+        self.assertEqual(panel.orden, [0])
+        panel.alternar(1)
+        buscar('001,013', [b, a])
+        self.assertEqual(panel.filas, [b, a])
+        self.assertEqual(panel.orden, [0, 1])
+        panel.limpiar()
+        self.assertEqual(panel.fuera, 2)
+        panel.alternar(0)
+        self.assertEqual(panel.filas, [a])
+        buscar('013', [b])
+        panel.alternar(1)
+        panel.numero.set('422')
+        with patch('tkinter.messagebox.askyesno', return_value=True), patch('tkinter.messagebox.showinfo'), \
+                patch('tkinter.messagebox.showerror'), patch('datos.buscar_en_hilo', return_value=([b], 4)), \
+                patch('datos.guardar', side_effect=[ValueError('conflicto'), None]) as guardar:
+            panel.asignar()
+            self.assertEqual(panel.orden, [0, 1])
+            panel.asignar()
+            guardar.assert_called_with([a[:5], b[:5]], 422, 'demo')
+            self.esperar(panel)
+            self.assertFalse(panel.orden)
+            self.assertEqual(panel.filas, [b])

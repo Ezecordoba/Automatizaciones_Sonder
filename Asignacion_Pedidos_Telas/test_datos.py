@@ -70,3 +70,21 @@ class Lote(unittest.TestCase):
         self.assertEqual(datos.pedido('00012', 4), 12)
         with self.assertRaises(ValueError):
             datos.pedido('12a', 4)
+
+
+class Filtros(unittest.TestCase):
+    def test_listas_combinadas(self):
+        sql, args = datos.condiciones_busqueda(
+            datos.CAMPOS, [10, 10, 10, 4],
+            ['001, 013,004,001', '02,03', '010,020', '00012, 13'])
+        self.assertEqual(list(args.values()), ['001', '013', '004', '02', '03',
+                                                '010', '020', 12, 13])
+        self.assertEqual(sql.count(' IN '), 4)
+        self.assertEqual(sql.count(' AND '), 3)
+        self.assertNotIn('013', sql)
+
+    def test_filtro_vacio_e_invalido(self):
+        self.assertEqual(datos.condiciones_busqueda(datos.CAMPOS, [10]*4, ['']*4),
+                         ('1=1', {}))
+        with self.assertRaises(ValueError):
+            datos.condiciones_busqueda(datos.CAMPOS, [10]*3+[4], ['', '', '', '12,x'])
