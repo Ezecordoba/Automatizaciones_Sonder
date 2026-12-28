@@ -42,6 +42,14 @@ class Pruebas(unittest.TestCase):
         for dest in self.ds["jpg"]:
             Image.new("RGB", (32,32), "blue").save(dest/name, "JPEG")
 
+    def test_ignora_gitkeep_pero_avisa_otros_formatos(self):
+        (self.inbox/".gitkeep").touch()
+        (self.inbox/"archivo.txt").touch()
+        with self.assertLogs(d.LOG, level="WARNING") as logs:
+            d.examinar({self.inbox: ("BELEN", self.ds)}, self.inbox, "simular", self.ajustes)
+        self.assertIn("archivo.txt", "\n".join(logs.output))
+        self.assertNotIn(".gitkeep", "\n".join(logs.output))
+
     def test_pdf_casos_y_simulacion(self):
         pdf = self.inbox/"Fichas.pdf"
         self.previous("240 R1 JB.jpg")

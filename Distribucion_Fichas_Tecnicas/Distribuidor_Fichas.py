@@ -471,6 +471,8 @@ def examinar(rutas, raiz, modo, ajustes):
             continue
         try:
             for f in folder.iterdir():
+                if f.name == ".gitkeep":
+                    continue
                 if not f.is_file():
                     continue
                 if f.is_symlink():
