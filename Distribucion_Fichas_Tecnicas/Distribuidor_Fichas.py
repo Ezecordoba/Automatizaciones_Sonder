@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 import unicodedata
-from collections import defaultdict
+from collections import defaultdict, OrderedDict
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
@@ -268,23 +268,61 @@ def identificar_jpg_entrada(src):
     return identidades[0]
 
 
-def planificar_jpgs(destinos, vigentes, anulaciones, usuario="SOFIA"):
-    """Revisar TODOS los destinos antes de copiar el PDF o modificar un JPG."""
-    codigos = set(vigentes) | set(anulaciones)
-    plan = []
-    for carpeta in destinos:
+class IndiceJPG:
+    """Índice temporal por ejecución; refresca nombres reales antes de cada uso."""
+    def __init__(self, max_carpetas=8, max_nombres=100000):
+        self.carpetas = OrderedDict()
+        self.max_carpetas = max_carpetas
+        self.max_nombres = max_nombres
+
+    def buscar(self, carpeta, codigos):
+        clave = os.path.normcase(os.path.abspath(str(carpeta)))
+        # Enumerar nombres con scandir es barato y evita depender de la fecha
+        # de modificación del directorio (puede ser imprecisa por red/SMB).
+        # Solo se vuelve a interpretar un nombre si es nuevo o ha cambiado.
+        with os.scandir(str(carpeta)) as entradas:
+            actuales = {e.name for e in entradas if e.name.casefold().endswith((".jpg", ".jpeg"))}
+        por_nombre, por_codigo = self.carpetas.pop(clave, ({}, defaultdict(set)))
+        for nombre in por_nombre.keys() - actuales:
+            for codigo, anulado in por_nombre.pop(nombre):
+                entradas_codigo = por_codigo[codigo]
+                entradas_codigo.discard((nombre, anulado))
+                if not entradas_codigo:
+                    del por_codigo[codigo]
+        for nombre in actuales - por_nombre.keys():
+            identidades = identidades_jpg(Path(nombre).stem)
+            por_nombre[nombre] = identidades
+            for codigo, anulado in identidades:
+                por_codigo[codigo].add((nombre, anulado))
+        # Acotar memoria en Python de 32 bits. Un directorio excepcionalmente
+        # grande se puede consultar sin dejarlo retenido en la caché.
+        if len(por_nombre) <= self.max_nombres:
+            self.carpetas[clave] = (por_nombre, por_codigo)
+            while (len(self.carpetas) > self.max_carpetas or
+                   sum(len(nombres) for nombres, _ in self.carpetas.values()) > self.max_nombres):
+                self.carpetas.popitem(last=False)
+
         encontrados = defaultdict(list)
-        for archivo in carpeta.iterdir():
-            if archivo.suffix.casefold() not in (".jpg", ".jpeg"):
-                continue
-            identidades = identidades_jpg(archivo.stem)
-            relevantes = [(c, anulado) for c, anulado in identidades if c in codigos]
-            if relevantes and len(identidades) != 1:
-                raise ValueError("NOMBRE JPG AMBIGUO | " + str(archivo))
-            for codigo, anulado in relevantes:
+        for codigo in sorted(codigos):
+            for nombre, anulado in sorted(por_codigo.get(codigo, ())):
+                archivo = carpeta / nombre
+                if len(por_nombre[nombre]) != 1:
+                    raise ValueError("NOMBRE JPG AMBIGUO | " + str(archivo))
+                # No confiar en metadatos de archivo almacenados en memoria.
                 if archivo.is_symlink() or not archivo.is_file():
                     raise ValueError("JPG de destino no es un archivo regular | " + str(archivo))
                 encontrados[codigo].append((archivo, anulado))
+        return encontrados
+
+
+def planificar_jpgs(destinos, vigentes, anulaciones, usuario="SOFIA", indice=None):
+    """Revisar TODOS los destinos antes de copiar el PDF o modificar un JPG."""
+    codigos = set(vigentes) | set(anulaciones)
+    plan = []
+    if indice is None:
+        indice = IndiceJPG()
+    for carpeta in destinos:
+        encontrados = indice.buscar(carpeta, codigos)
         for codigo in sorted(codigos):
             coincidencias = encontrados[codigo]
             if len(coincidencias) > 1:
@@ -340,13 +378,16 @@ def renombrar_jpg(previo, objetivo, aplicar):
         raise OSError("No se pudo verificar el renombrado: " + str(objetivo))
 
 
-def aplicar_plan_jpgs(plan, imagenes, aplicar):
+def aplicar_plan_jpgs(plan, imagenes, aplicar, huellas=None):
     """Sofía aporta imágenes vigentes; Belén aporta el JPG recibido, también si está anulado."""
+    huellas = dict(huellas or {})
     for codigo, previo, objetivo, vigente in plan:
         if codigo in imagenes:
             if previo is not None:
                 renombrar_jpg(previo, objetivo, aplicar)
-            copiar_seguro(imagenes[codigo], objetivo, aplicar)
+            if codigo not in huellas:
+                huellas[codigo] = huella(imagenes[codigo])
+            copiar_seguro(imagenes[codigo], objetivo, aplicar, huellas[codigo])
         elif vigente:
             raise ValueError("Falta JPG para código vigente: " + codigo)
         elif previo is None:
@@ -398,17 +439,37 @@ def codigo_pagina(page, fitz):
 
 def diagonal_vectorial(page):
     w, h = page.rect.width, page.rect.height
-    def corner(p):
-        x, y = p.x / w, p.y / h
+    import fitz
+    matriz = page.rotation_matrix
+    aa, bb, cc, dd, ee, ff = tuple(matriz)
+
+    def esquina(punto):
+        x, y = punto.x / w, punto.y / h
         return (0 if x <= .10 else 1 if x >= .90 else None,
                 0 if y <= .10 else 1 if y >= .90 else None)
+
     def cruza(a, b):
-        a = a * page.rotation_matrix
-        b = b * page.rotation_matrix
-        ca, cb = corner(a), corner(b)
+        ax, ay = a
+        bx, by = b
+        x, y = ax*aa + ay*cc + ee, ax*bb + ay*dd + ff
+        u, v = bx*aa + by*cc + ee, bx*bb + by*dd + ff
+        # Descartar trazos claramente cortos sin crear objetos Point.
+        # Para los candidatos, conservar las transformaciones y umbrales
+        # exactos del detector anterior, incluso cerca de los bordes.
+        if abs(x-u) < .7*w or abs(y-v) < .7*h:
+            return False
+        a = fitz.Point(a) * matriz
+        b = fitz.Point(b) * matriz
+        ca, cb = esquina(a), esquina(b)
         return (None not in ca and None not in cb and ca[0] != cb[0] and ca[1] != cb[1]
                 and abs(a.x-b.x) >= .8*w and abs(a.y-b.y) >= .8*h)
-    for dibujo in page.get_drawings():
+
+    # get_cdrawings evita construir objetos Point/Rect para miles de trazos.
+    # Si la lectura vectorial falla, detectar_tachado mantiene el respaldo raster.
+    leer = getattr(page, "get_cdrawings", None)
+    if leer is None:
+        leer = page.get_drawings
+    for dibujo in leer():
         for item in dibujo["items"]:
             if item[0] == "l" and cruza(item[1], item[2]):
                 return True
@@ -416,10 +477,8 @@ def diagonal_vectorial(page):
     for annot in page.annots() or ():
         if annot.type[1].lower() == "line":
             vertices = annot.vertices
-            if vertices and len(vertices) == 2:
-                import fitz
-                if cruza(fitz.Point(vertices[0]), fitz.Point(vertices[1])):
-                    return True
+            if vertices and len(vertices) == 2 and cruza(vertices[0], vertices[1]):
+                return True
     return False
 
 
@@ -487,6 +546,15 @@ def render_jpg(page, destino, lado, calidad, fitz, Image, ImageCms):
         check.verify()
 
 
+@contextmanager
+def medir_etapa(nombre):
+    inicio = time.perf_counter()
+    try:
+        yield
+    finally:
+        LOG.info("TIEMPO | %s | %.3f s", nombre, time.perf_counter() - inicio)
+
+
 def analizar_pdf(pdf, work, ajustes):
     fitz, Image, ImageCms = dependencias()
     agrupados = defaultdict(lambda: {"validas": [], "tachadas": []})
@@ -494,22 +562,24 @@ def analizar_pdf(pdf, work, ajustes):
     with fitz.open(str(pdf)) as doc:
         if doc.needs_pass or len(doc) == 0 or not doc.is_pdf:
             raise ValueError("PDF vacío, cifrado o inválido")
-        for page in doc:
-            codigo = codigo_pagina(page, fitz)
-            tachada = detectar_tachado(page, fitz, Image)
-            agrupados[codigo]["tachadas" if tachada else "validas"].append(page.number)
-            LOG.info("PAGINA %s | %s | %s", page.number+1, codigo,
-                     "TACHADA" if tachada else "VALIDA")
-        for codigo, info in agrupados.items():
-            if len(info["validas"]) > 1:
-                raise ValueError("Más de una página válida para " + codigo)
+        with medir_etapa("PDF CODIGOS Y TACHADOS"):
+            for page in doc:
+                codigo = codigo_pagina(page, fitz)
+                tachada = detectar_tachado(page, fitz, Image)
+                agrupados[codigo]["tachadas" if tachada else "validas"].append(page.number)
+                LOG.info("PAGINA %s | %s | %s", page.number+1, codigo,
+                         "TACHADA" if tachada else "VALIDA")
+            for codigo, info in agrupados.items():
+                if len(info["validas"]) > 1:
+                    raise ValueError("Más de una página válida para " + codigo)
         # Se renderiza y verifica todo antes de copiar/renombrar en red.
-        for codigo, info in agrupados.items():
-            if info["validas"]:
-                destino = work / (codigo + ".jpg")
-                render_jpg(doc[info["validas"][0]], destino, ajustes["lado"],
-                           ajustes["calidad"], fitz, Image, ImageCms)
-                jpgs[codigo] = destino
+        with medir_etapa("PDF GENERAR JPG"):
+            for codigo, info in agrupados.items():
+                if info["validas"]:
+                    destino = work / (codigo + ".jpg")
+                    render_jpg(doc[info["validas"][0]], destino, ajustes["lado"],
+                               ajustes["calidad"], fitz, Image, ImageCms)
+                    jpgs[codigo] = destino
         anulaciones = sorted(c for c, info in agrupados.items() if not info["validas"])
         LOG.info("PDF ANALIZADO | paginas=%s | JPG=%s | anulaciones=%s",
                  len(doc), len(jpgs), len(anulaciones))
@@ -527,32 +597,44 @@ def verificar_jpg(path):
         im.load()
 
 
-def procesar(src, usuario, ds, ajustes, aplicar):
+def procesar(src, usuario, ds, ajustes, aplicar, indice=None):
+    if indice is None:
+        indice = IndiceJPG()
     with tempfile.TemporaryDirectory(prefix="distrib_ficha_") as tmp:
         work = Path(tmp)
-        copia, before, digest = snapshot(src, work, ajustes["espera"])
-        verificar_destinos(ds)
+        with medir_etapa("COPIA TEMPORAL Y VERIFICAR DESTINOS"):
+            copia, before, digest = snapshot(src, work, ajustes["espera"])
+            verificar_destinos(ds)
         if usuario == "BELEN":
-            verificar_jpg(copia)
-            codigo, anulado = identificar_jpg_entrada(src)
-            LOG.info("JPG BELEN | %s | %s", codigo, "ANULADO" if anulado else "VIGENTE")
-            plan = planificar_jpgs(ds["jpg"], [] if anulado else [codigo],
-                                   [codigo] if anulado else [], usuario="BELEN")
-            verificar_origen(src, before, digest)
-            aplicar_plan_jpgs(plan, {codigo: copia}, aplicar)
+            with medir_etapa("JPG VALIDAR ENTRADA"):
+                verificar_jpg(copia)
+                codigo, anulado = identificar_jpg_entrada(src)
+                LOG.info("JPG BELEN | %s | %s", codigo, "ANULADO" if anulado else "VIGENTE")
+            with medir_etapa("BUSCAR COINCIDENCIAS JPG"):
+                plan = planificar_jpgs(ds["jpg"], [] if anulado else [codigo],
+                                       [codigo] if anulado else [], usuario="BELEN", indice=indice)
+            with medir_etapa("VERIFICAR ORIGEN PREVIO"):
+                verificar_origen(src, before, digest)
+            with medir_etapa("DISTRIBUIR JPG"):
+                aplicar_plan_jpgs(plan, {codigo: copia}, aplicar, {codigo: digest})
         else:
             jpgs, anulaciones = analizar_pdf(copia, work, ajustes)
-            plan = planificar_jpgs(ds["jpg"], jpgs, anulaciones)
+            with medir_etapa("BUSCAR COINCIDENCIAS JPG"):
+                plan = planificar_jpgs(ds["jpg"], jpgs, anulaciones, indice=indice)
+            with medir_etapa("VERIFICAR ORIGEN PREVIO"):
+                verificar_origen(src, before, digest)
+            with medir_etapa("DISTRIBUIR PDF"):
+                for d in ds["pdf"]:
+                    copiar_seguro(copia, d / src.name, aplicar, digest)
+            with medir_etapa("DISTRIBUIR JPG"):
+                aplicar_plan_jpgs(plan, jpgs, aplicar)
+        with medir_etapa("VERIFICAR ORIGEN FINAL Y LIMPIAR TRANSITO"):
             verificar_origen(src, before, digest)
-            for d in ds["pdf"]:
-                copiar_seguro(copia, d / src.name, aplicar, digest)
-            aplicar_plan_jpgs(plan, jpgs, aplicar)
-        verificar_origen(src, before, digest)
-        if aplicar:
-            src.unlink()
-            LOG.info("TRANSITO ELIMINADO | %s", src)
-        else:
-            LOG.info("SIMULAR ELIMINACION | %s (solo tras completar operaciones)", src)
+            if aplicar:
+                src.unlink()
+                LOG.info("TRANSITO ELIMINADO | %s", src)
+            else:
+                LOG.info("SIMULAR ELIMINACION | %s (solo tras completar operaciones)", src)
 
 
 @contextmanager
@@ -600,6 +682,7 @@ def configurar_log(base):
 
 
 def examinar(rutas, raiz, modo, ajustes):
+    inicio = time.perf_counter()
     aplicar = modo == "aplicar"
     # Encuentra archivos de todas las carpetas configuradas. Orden cronológico
     # para que, si llegan versiones sucesivas, se aplique primero la más antigua.
@@ -637,6 +720,7 @@ def examinar(rutas, raiz, modo, ajustes):
     # compartan destinos (por producto, por ejemplo). Evita aplicar versiones
     # nuevas antes de una versión antigua pendiente. Las otras rutas continúan.
     bloqueados = set()
+    indice = IndiceJPG()
     for _, _, src, user, ds in sorted(cola):
         claves = {os.path.normcase(os.path.abspath(str(d))) for d in ds["jpg"] + ds["pdf"]}
         if claves & bloqueados:
@@ -646,7 +730,8 @@ def examinar(rutas, raiz, modo, ajustes):
             continue
         LOG.info("ORIGEN | %s", src)
         try:
-            procesar(src, user, ds, ajustes, aplicar)
+            with medir_etapa("ARCHIVO TOTAL"):
+                procesar(src, user, ds, ajustes, aplicar, indice=indice)
             ok += 1
         except Pendiente as e:
             pendientes += 1
@@ -658,6 +743,7 @@ def examinar(rutas, raiz, modo, ajustes):
             LOG.exception("ERROR | %s | %s", src, e)
     LOG.info("RESUMEN | %s=%s | pendientes=%s | errores=%s",
              "procesados" if aplicar else "simulados", ok, pendientes, fallos)
+    LOG.info("TIEMPO | LOTE TOTAL | %.3f s", time.perf_counter() - inicio)
     return 1 if fallos else 0
 
 

@@ -120,6 +120,15 @@ Se vuelve a verificar el archivo de origen. En modo `--aplicar`, se elimina de t
 
 Si una escritura falla en mitad del proceso, es posible que algunos destinos ya se hayan actualizado. No hay una transacción única entre carpetas de red: el archivo de entrada permanece y se puede reintentar. Los archivos posteriores que compartan destinos quedan pendientes en esa ejecución, para no invertir el orden de las versiones.
 
+### Optimizaciones de rendimiento
+
+- **Detección de tachados:** utiliza la representación ligera de los trazados de PyMuPDF (`get_cdrawings`), conserva la matriz de rotación una vez por página y descarta trazos cortos antes de comprobar los candidatos con la misma geometría del detector anterior. Si la lectura vectorial falla, continúa usando el mismo respaldo por imagen.
+- **Búsqueda de JPG:** un índice temporal en memoria reutiliza las identidades normalizadas durante el lote. Antes de cada búsqueda se enumeran los nombres reales del destino con `os.scandir`; solo se interpretan nombres nuevos o modificados y se eliminan las entradas que desaparecieron. Esto permite detectar cambios externos sin depender del mtime del directorio (que puede ser impreciso en SMB). Se conservan las verificaciones de coincidencias múltiples, nombres ambiguos y archivos regulares. El índice no se guarda en disco y retiene hasta ocho carpetas y 100.000 nombres, descartando los menos utilizados si supera el límite.
+- **Integridad:** se calcula una vez la huella SHA-256 de cada JPG que se distribuye y se reutiliza en sus destinos. Belén reutiliza la huella de la copia temporal del archivo recibido. Se mantienen las verificaciones del origen, de los temporales escritos y de cada copia final.
+- **Medición:** el log informa tiempos por etapa y por archivo, además del total del lote. Esto permite identificar si el costo principal es la lectura de PDF, la búsqueda en red o la escritura.
+
+No se modifican las reglas de códigos, la resolución, la calidad JPEG ni el orden cronológico. No se utiliza paralelismo ni se incorporan dependencias nuevas.
+
 ## 5. Códigos de producto y nombres de JPG (Belén y Sofía)
 
 Formato base: tres dígitos de producto, dos caracteres de modelo y dos de tela, con un cuarto bloque alfanumérico opcional de dos caracteres. Se mantienen los ceros iniciales.
@@ -242,6 +251,7 @@ El historial diario está en `Logs\Historial_AAAA-MM-DD.txt`, junto al INI selec
 | Mensaje | Qué significa / qué hacer |
 | --- | --- |
 | `SIMULAR` | Acción prevista, sin modificar archivos. |
+| `TIEMPO` | Duración de cada etapa (incluidas aquellas en las que ocurre un error), de cada archivo y del lote completo. |
 | `COPIAR`, `ACTUALIZAR`, `RENOMBRAR` | Operación de distribución o corrección de nombre. |
 | `SIN CAMBIOS` | La copia ya tiene el mismo contenido. |
 | `TRANSITO ELIMINADO` | Se completaron todas las operaciones del archivo. |
@@ -275,12 +285,12 @@ Dentro de `Distribuidor_Fichas.py`, las funciones se organizan por responsabilid
 
 | Grupo | Funciones principales | Qué resuelven |
 | --- | --- | --- |
-| Entrada y ejecución | `main`, `configurar_log`, `bloqueo`, `examinar` | Interpretan argumentos, arman el log, impiden dos ejecuciones y recorren el tránsito. |
+| Entrada y ejecución | `main`, `configurar_log`, `bloqueo`, `examinar`, `medir_etapa` | Interpretan argumentos, arman el log, impiden dos ejecuciones, recorren el tránsito y registran tiempos. |
 | Configuración | `cargar_config`, `expandir_rutas`, `verificar_destinos` | Convierten el INI en rutas concretas y comprueban la estructura. |
 | Distribución | `procesar`, `snapshot`, `verificar_origen`, `copiar_seguro`, `huella` | Coordinan las operaciones, protegen el archivo de entrada y verifican copias. |
 | PDF | `analizar_pdf`, `codigo_pagina`, `detectar_tachado`, `diagonal_vectorial`, `diagonal_roja_raster`, `render_jpg` | Identifican los códigos, determinan tachados, agrupan páginas y generan JPG. |
 | Nombres de Belén y Sofía | `normalizar_codigo`, `identidades_jpg`, `identificar_jpg_entrada` | Estandarizan códigos, reconocen nombres históricos y leen el código y el estado de un JPG de entrada de Belén. |
-| Plan de JPG | `planificar_jpgs`, `aplicar_plan_jpgs`, `renombrar_jpg` | Revisan coincidencias antes de escribir, detectan conflictos y ejecutan renombrados/actualizaciones. |
+| Plan de JPG | `IndiceJPG`, `planificar_jpgs`, `aplicar_plan_jpgs`, `renombrar_jpg` | Indexan nombres sin persistir datos, revisan coincidencias antes de escribir, detectan conflictos y ejecutan renombrados/actualizaciones reutilizando huellas. |
 | JPG de Belén | `verificar_jpg` | Comprueba que el original sea JPEG, sin modificar su contenido. |
 
 El recorrido principal es:
@@ -305,4 +315,4 @@ Si se necesitan nuevas variantes de códigos, el lugar principal a revisar es `n
 ..\.venv_38_32\Scripts\python.exe -m unittest -v pruebas_distribuidor
 ```
 
-La prueba con un PDF real es opcional y se omite si no está definida la variable de entorno `PDF_PRUEBA`. Está diseñada para el PDF de referencia con 14 JPG esperados. Los demás casos son sintéticos, incluyendo sufijos, tachados, coincidencias históricas, conflictos, simulación y reintentos. No se incluyen imágenes, PDF ni rutas privadas de la empresa en el repositorio.
+La prueba con un PDF real es opcional y se omite si no está definida la variable de entorno `PDF_PRUEBA`. Está diseñada para el PDF de referencia con 14 JPG esperados. Los demás casos son sintéticos, incluyendo sufijos, tachados, coincidencias históricas, conflictos, simulación, reintentos, rotación de páginas, actualización del índice ante cambios externos, reutilización de huellas y mediciones de tiempo. No se incluyen imágenes, PDF ni rutas privadas de la empresa en el repositorio.

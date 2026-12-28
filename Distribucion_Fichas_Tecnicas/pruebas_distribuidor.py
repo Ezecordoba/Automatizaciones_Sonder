@@ -50,6 +50,96 @@ class Pruebas(unittest.TestCase):
         self.assertIn("archivo.txt", "\n".join(logs.output))
         self.assertNotIn(".gitkeep", "\n".join(logs.output))
 
+    def test_indice_actualiza_nombres_y_detecta_conflicto_externo(self):
+        from unittest.mock import patch
+        dest = self.ds["jpg"][0]
+        primero = dest/"123 A1 ZZ c=007 niños.jpg"
+        otro = dest/"456 A1 ZZ.jpg"
+        primero.touch()
+        otro.touch()
+        indice = d.IndiceJPG()
+        codigo = "123 A1 ZZ C=007 NIÑOS"
+        # Conservar incluso el mismo mtime de carpeta: se comprueban nombres reales.
+        with patch.object(d, "identidades_jpg", wraps=d.identidades_jpg) as parse:
+            plan = d.planificar_jpgs([dest], [codigo], [], indice=indice)
+            self.assertEqual(plan[0][1], primero)
+            self.assertEqual(parse.call_count, 2)
+            d.planificar_jpgs([dest], [codigo], [], indice=indice)
+            self.assertEqual(parse.call_count, 2)
+            previo = dest.stat()
+            segundo = dest/"123 A1 ZZ C=007 NIÑOS.jpg"
+            segundo.touch()
+            os.utime(dest, ns=(previo.st_atime_ns, previo.st_mtime_ns))
+            with self.assertRaisesRegex(ValueError, "CONFLICTO JPG"):
+                d.planificar_jpgs([dest], [codigo], [], indice=indice)
+            self.assertEqual(parse.call_count, 3)
+            primero.unlink()
+            plan = d.planificar_jpgs([dest], [codigo], [], indice=indice)
+            self.assertEqual(plan[0][1], segundo)
+            self.assertEqual(parse.call_count, 3)
+            segundo.unlink()
+            plan = d.planificar_jpgs([dest], [codigo], [], indice=indice)
+            self.assertIsNone(plan[0][1])
+
+    def test_indice_refresca_cambios_del_distribuidor_y_limite(self):
+        indice = d.IndiceJPG(max_carpetas=1, max_nombres=5)
+        ds = {"jpg": self.ds["jpg"], "pdf": []}
+        jpg = self.inbox/"123 A1 ZZ c=007.jpg"
+        Image.new("RGB", (20, 20), "green").save(jpg, "JPEG")
+        d.procesar(jpg, "BELEN", ds, self.ajustes, True, indice=indice)
+        codigo = "123 A1 ZZ C=007"
+        plan = d.planificar_jpgs(ds["jpg"], [codigo], [], indice=indice)
+        self.assertTrue(all(p[1].name == codigo+".jpg" for p in plan))
+        self.assertLessEqual(len(indice.carpetas), 1)
+        # El índice no conserva metadatos de tipo de archivo si el nombre sigue igual.
+        dest = ds["jpg"][1]
+        objetivo = dest/(codigo+".jpg")
+        objetivo.unlink()
+        objetivo.mkdir()
+        with self.assertRaisesRegex(ValueError, "no es un archivo regular"):
+            d.planificar_jpgs([dest], [codigo], [], indice=indice)
+
+    def test_huella_fuente_reutilizada_y_copias_verificadas(self):
+        from unittest.mock import patch
+        codigo = "123 A1 ZZ"
+        imagen = self.inbox/(codigo+".jpg")
+        Image.new("RGB", (30, 15), "red").save(imagen, "JPEG")
+        plan = d.planificar_jpgs(self.ds["jpg"], [codigo], [])
+        with patch.object(d, "huella", wraps=d.huella) as h:
+            d.aplicar_plan_jpgs(plan, {codigo: imagen}, True)
+            llamadas = [Path(c.args[0]) for c in h.call_args_list]
+        self.assertEqual(llamadas.count(imagen), 1)
+        for carpeta in self.ds["jpg"]:
+            destino = carpeta/imagen.name
+            self.assertIn(destino, llamadas)
+            self.assertEqual(destino.read_bytes(), imagen.read_bytes())
+
+    def test_vectorial_rotaciones_y_anotaciones(self):
+        with fitz.open() as doc:
+            for rotation in (0, 90, 180, 270):
+                doc.new_page(width=800, height=600)
+                page = doc[-1]
+                page.draw_line((2, 2), (798, 598), color=(0, 0, 0))
+                page.set_rotation(rotation)
+            doc.new_page(width=800, height=600)
+            doc[-1].draw_line((5, 5), (300, 250), color=(1, 0, 0))
+            doc.new_page(width=800, height=600)
+            doc[-1].add_line_annot((2, 598), (798, 2))
+            self.assertEqual([d.diagonal_vectorial(page) for page in doc],
+                             [True, True, True, True, False, True])
+
+    def test_tiempos_en_log_de_lote(self):
+        jpg = self.inbox/"123 A1 ZZ.jpg"
+        Image.new("RGB", (30, 15), "red").save(jpg, "JPEG")
+        ds = {"jpg": self.ds["jpg"], "pdf": []}
+        with self.assertLogs(d.LOG, level="INFO") as logs:
+            rc = d.examinar({self.inbox: ("BELEN", ds)}, self.inbox, "simular", self.ajustes)
+        self.assertEqual(rc, 0)
+        for etapa in ("COPIA TEMPORAL Y VERIFICAR DESTINOS", "BUSCAR COINCIDENCIAS JPG",
+                      "DISTRIBUIR JPG", "ARCHIVO TOTAL", "LOTE TOTAL"):
+            self.assertIn("TIEMPO | " + etapa, "\n".join(logs.output))
+        self.assertTrue(jpg.exists())
+
     def test_normalizacion_codigos(self):
         pares = [
             ("123 ar zz", "123 AR ZZ"),
@@ -177,7 +267,7 @@ class Pruebas(unittest.TestCase):
         pdf = self.inbox/"Respaldo.pdf"
         self.previous("123 A1 ZZ.jpg")
         crear_pdf(pdf, [("123 A1 ZZ", True), ("456 A1 ZZ", False)])
-        with patch.object(fitz.Page, "get_drawings", side_effect=SystemError("Fallo vectorial simulado")):
+        with patch.object(fitz.Page, "get_cdrawings", side_effect=SystemError("Fallo vectorial simulado")):
             with self.assertLogs(d.LOG, level="INFO") as logs:
                 d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
         registro = "\n".join(logs.output)
@@ -197,7 +287,7 @@ class Pruebas(unittest.TestCase):
         crear_pdf(pdf, [("123 A1 ZZ", False)])
         self.previous("123 A1 ZZ.jpg")
         antes = {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()}
-        with patch.object(fitz.Page, "get_drawings", side_effect=SystemError("Fallo vectorial simulado")):
+        with patch.object(fitz.Page, "get_cdrawings", side_effect=SystemError("Fallo vectorial simulado")):
             with patch.object(d, "diagonal_roja_raster", side_effect=RuntimeError("Fallo imagen simulado")):
                 with self.assertRaisesRegex(RuntimeError, "No se pudo detectar el tachado mediante imagen"):
                     d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
