@@ -28,7 +28,7 @@ class Pantalla(unittest.TestCase):
 
         def lenta(filtros):
             liberar.wait(2)
-            return [(filtros[0], '01', '020', 1, None)], 4
+            return [(filtros[0], '01', '020', 1, None, 150, 'B1')], 4
 
         with patch('datos.buscar_en_hilo', side_effect=lenta) as consulta:
             panel.after(250, panel.quit)
@@ -49,7 +49,7 @@ class Pantalla(unittest.TestCase):
             self.assertEqual(consulta.call_count, 3)
 
     def test_seleccion_y_redimension(self):
-        filas = [('001', '330', '020', i, None) for i in range(117290)]
+        filas = [('001', '330', '020', i, None, 150, 'B1') for i in range(117290)]
         with patch('datos.buscar_en_hilo', return_value=(filas, 4)), patch('datos.guardar') as guardar:
             try:
                 panel = Panel('demo')
@@ -74,7 +74,7 @@ class Pantalla(unittest.TestCase):
             panel.numero.set('48216')
             with patch('tkinter.messagebox.askyesno', return_value=True), patch('tkinter.messagebox.showinfo'):
                 panel.asignar()
-            guardar.assert_called_once_with([filas[-panel.capacidad]], 48216, 'demo')
+            guardar.assert_called_once_with([filas[-panel.capacidad][:5]], 48216, 'demo')
 
     def test_acumular_partidas(self):
         a = ('001', '01', '07', 15, None, 150, 'B1')

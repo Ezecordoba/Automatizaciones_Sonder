@@ -169,7 +169,7 @@ class Panel(tk.Tk):
         self.texto(der-20*s, 218*s, cuenta, 13, VERDE, ancla='e')
         self.caja(x+1, 243*s, ancho-2, 32*s, CAB)
         centros = [x+ancho*(j+.5)/8 for j in range(8)]
-        for cx, titulo in zip(centros, datos.CAMPOS[:3]+('Partida', 'Nº pedido', 'ancho_util', 'baño')):
+        for cx, titulo in zip(centros, datos.CAMPOS[:3]+('Partida', 'ancho_util', 'baño', 'Nº pedido')):
             self.texto(cx, 259*s, titulo, 13, '#bbcbe2', True, 'center')
         self.casilla(centros[7], 259*s, 0 if not k else 1 if k == activos else 2)
         self.zona(der-ancho/8, 243*s, ancho/8, 32*s, self.todas)
@@ -186,9 +186,10 @@ class Panel(tk.Tk):
             if i < self.fuera:
                 self.caja(x+1, y, 3*s, alto, VERDE)
             self.caja(x+1, y+alto-1, ancho-2, 1, '#344155')
-            for col, valor in enumerate(fila):
+            for col, indice in enumerate((0, 1, 2, 3, 5, 6, 4)):
+                valor = fila[indice]
                 vacio = valor in (None, '')
-                texto = mostrar(valor) if col == 4 else '' if vacio else str(valor)
+                texto = mostrar(valor) if indice == 4 else '' if vacio else str(valor)
                 self.texto(centros[col], y+alto/2, texto, 15,
                            SUAVE if vacio else TEXTO, ancla='center')
             self.casilla(centros[7], y+alto/2, activo)
