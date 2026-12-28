@@ -11,11 +11,13 @@ import shutil
 import sys
 import tempfile
 import time
+import unicodedata
 from collections import defaultdict
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
-CODIGO = re.compile(r"[0-9]{3} [A-Z0-9]{2} [A-Z0-9]{2}(?: [A-Z0-9]{2})?")
+CODIGO_BASE = re.compile(r"(?P<base>[0-9]{3} [A-Z0-9]{2} [A-Z0-9]{2}(?: [A-Z0-9]{2}(?= |$))?)(?= |$)")
+SUFIJO_CODIGO = re.compile(r" +(?:C *= *([A-Z0-9]+)|(NIÑOS|NIÑO|NIÑA))(?= |$)")
 NOMBRE_INI = "configuracion_distribucion_fichas.ini"
 LOG = logging.getLogger("distribuidor")
 
@@ -210,25 +212,136 @@ def copiar_seguro(src, dst, aplicar, digest=None):
             tmp.unlink()
 
 
-def anular(carpeta, codigo, aplicar):
-    vigente = carpeta / (codigo + ".jpg")
-    eliminado = carpeta / (codigo + "_eliminado.jpg")
-    if not vigente.exists():
-        if eliminado.is_file():
-            LOG.info("YA ANULADO | %s", eliminado)
-        elif eliminado.exists():
-            raise OSError("El destino de anulación no es un archivo: " + str(eliminado))
+def normalizar_codigo(texto, historico=False):
+    """Código completo, no solo producto-modelo-tela. None si no es reconocible."""
+    texto = unicodedata.normalize("NFC", texto).upper()
+    if historico:
+        # Los JPG anteriores pueden utilizar guiones o guiones bajos como separadores.
+        texto = re.sub(r"[_-]+", " ", texto)
+    texto = " ".join(texto.split())
+    base = CODIGO_BASE.match(texto)
+    if not base:
+        return None
+    color = infantil = None
+    pos = base.end()
+    while pos < len(texto):
+        sufijo = SUFIJO_CODIGO.match(texto, pos)
+        if not sufijo:
+            return None
+        if sufijo.group(1):
+            if color is not None:
+                return None
+            color = sufijo.group(1)
         else:
-            LOG.warning("ANULACION SIN JPG PREVIO | %s", vigente)
+            if infantil is not None:
+                return None
+            infantil = sufijo.group(2)
+        pos = sufijo.end()
+    return base.group("base") + (" C=" + color if color else "") + (" " + infantil if infantil else "")
+
+
+def identidades_jpg(nombre):
+    """Posibles (código, anulado) de un nombre anterior. No adivinar ambigüedades."""
+    texto = unicodedata.normalize("NFC", nombre).upper().strip()
+    separado = re.search(r"[ _-]+ELIMINADO$", texto)
+    if separado:
+        codigo = normalizar_codigo(texto[:separado.start()], historico=True)
+        return [(codigo, True)] if codigo else []
+    resultados = []
+    codigo = normalizar_codigo(texto, historico=True)
+    if codigo:
+        resultados.append((codigo, False))
+    # Sin separador es ambiguo si ELIMINADO puede ser parte del código de color.
+    if texto.endswith("ELIMINADO"):
+        codigo = normalizar_codigo(texto[:-len("ELIMINADO")], historico=True)
+        if codigo:
+            resultados.append((codigo, True))
+    return resultados
+
+
+def planificar_jpgs(destinos, jpgs, anulaciones):
+    """Revisar TODOS los destinos antes de copiar el PDF o modificar un JPG."""
+    codigos = set(jpgs) | set(anulaciones)
+    plan = []
+    for carpeta in destinos:
+        encontrados = defaultdict(list)
+        for archivo in carpeta.iterdir():
+            if archivo.suffix.casefold() not in (".jpg", ".jpeg"):
+                continue
+            identidades = identidades_jpg(archivo.stem)
+            relevantes = [(c, anulado) for c, anulado in identidades if c in codigos]
+            if relevantes and len(identidades) != 1:
+                raise ValueError("NOMBRE JPG AMBIGUO | " + str(archivo))
+            for codigo, anulado in relevantes:
+                if archivo.is_symlink() or not archivo.is_file():
+                    raise ValueError("JPG de destino no es un archivo regular | " + str(archivo))
+                encontrados[codigo].append((archivo, anulado))
+        for codigo in sorted(codigos):
+            coincidencias = encontrados[codigo]
+            if len(coincidencias) > 1:
+                raise ValueError("CONFLICTO JPG | {} | {}".format(
+                    codigo, " | ".join(str(a) for a, _ in coincidencias)))
+            previo, anulado = coincidencias[0] if coincidencias else (None, False)
+            vigente = codigo in jpgs
+            if vigente and anulado:
+                # No hay reactivación de prendas anuladas en este proceso.
+                raise ValueError("PRODUCTO ANULADO CON PAGINA VIGENTE | " + str(previo))
+            objetivo = carpeta / (codigo + (".jpg" if vigente else "_eliminado.jpg"))
+            # Si el nombre objetivo existe con otra identidad o tipo, no sobrescribir.
+            if objetivo.exists() and (previo is None or not objetivo.samefile(previo)):
+                raise ValueError("DESTINO JPG OCUPADO | " + str(objetivo))
+            plan.append((codigo, previo, objetivo, vigente))
+    return plan
+
+
+def renombrar_jpg(previo, objetivo, aplicar):
+    """Renombrar sin perder la imagen previa, incluso si solo cambia la caja."""
+    if previo.name == objetivo.name:
         return
-    if not vigente.is_file() or (eliminado.exists() and not eliminado.is_file()):
-        raise OSError("Ruta de anulación inválida: " + str(vigente))
-    LOG.info("%sRENOMBRAR | %s -> %s", "" if aplicar else "SIMULAR ", vigente, eliminado)
-    if aplicar:
-        digest = huella(vigente)
-        os.replace(str(vigente), str(eliminado))
-        if vigente.exists() or huella(eliminado) != digest:
-            raise OSError("No se pudo verificar la anulación de " + str(vigente))
+    LOG.info("%sRENOMBRAR | %s -> %s", "" if aplicar else "SIMULAR ", previo, objetivo)
+    if not aplicar:
+        return
+    digest = huella(previo)
+    if not objetivo.exists():
+        os.rename(str(previo), str(objetivo))
+    else:
+        # Windows puede resolver ambos nombres al mismo archivo aunque cambie
+        # únicamente la caja. Usar un nombre intermedio para fijar la escritura.
+        if not objetivo.samefile(previo):
+            raise OSError("El destino apareció durante el renombrado: " + str(objetivo))
+        fd, nombre = tempfile.mkstemp(prefix=".normalizar_", suffix=".tmp", dir=str(previo.parent))
+        os.close(fd)
+        tmp = Path(nombre)
+        try:
+            os.replace(str(previo), str(tmp))
+        except Exception:
+            tmp.unlink()
+            raise
+        try:
+            if objetivo.exists():
+                raise OSError("Destino ocupado durante el renombrado: " + str(objetivo))
+            os.rename(str(tmp), str(objetivo))
+        except Exception:
+            if not previo.exists():
+                os.rename(str(tmp), str(previo))
+            # Si no se puede restaurar, NO borrar el temporal que contiene la ficha.
+            raise
+    if huella(objetivo) != digest or objetivo.name not in {p.name for p in objetivo.parent.iterdir()}:
+        raise OSError("No se pudo verificar el renombrado: " + str(objetivo))
+
+
+def aplicar_plan_jpgs(plan, jpgs, aplicar):
+    for codigo, previo, objetivo, vigente in plan:
+        if vigente:
+            if previo is not None:
+                renombrar_jpg(previo, objetivo, aplicar)
+            copiar_seguro(jpgs[codigo], objetivo, aplicar)
+        elif previo is None:
+            LOG.warning("ANULACION SIN JPG PREVIO | %s", objetivo)
+        elif previo.name == objetivo.name:
+            LOG.info("YA ANULADO | %s", objetivo)
+        else:
+            renombrar_jpg(previo, objetivo, aplicar)
 
 
 def dependencias():
@@ -248,11 +361,11 @@ def codigo_pagina(page, fitz):
             bbox = fitz.Rect(line["bbox"]) * page.rotation_matrix
             if bbox.x0 < w * .48 or bbox.y0 > h * .24:
                 continue
-            text = " ".join("".join(s["text"] for s in spans).upper().split())
-            if not CODIGO.fullmatch(text):
+            codigo = normalizar_codigo("".join(s["text"] for s in spans))
+            if codigo is None:
                 # Corel puede separar el código en varios spans o agregar texto vacío.
-                text = " ".join(" ".join(s["text"] for s in spans).upper().split())
-            if not CODIGO.fullmatch(text):
+                codigo = normalizar_codigo(" ".join(s["text"] for s in spans))
+            if codigo is None:
                 continue
             if not any(s["size"] >= h * .018 for s in spans):
                 continue
@@ -263,7 +376,7 @@ def codigo_pagina(page, fitz):
                 if r >= 120 and r - g >= 50 and r - b >= 50:
                     red = True
             if red:
-                candidates.add(text)
+                candidates.add(codigo)
     if len(candidates) != 1:
         raise ValueError("Código principal no identificado de forma única (página {}): {}".format(
             page.number + 1, ", ".join(sorted(candidates)) or "sin candidato"))
@@ -390,16 +503,11 @@ def procesar(src, usuario, ds, ajustes, aplicar):
                 copiar_seguro(copia, d / src.name, aplicar, digest)
         else:
             jpgs, anulaciones = analizar_pdf(copia, work, ajustes)
+            plan = planificar_jpgs(ds["jpg"], jpgs, anulaciones)
             verificar_origen(src, before, digest)
             for d in ds["pdf"]:
                 copiar_seguro(copia, d / src.name, aplicar, digest)
-            for codigo, jpg in sorted(jpgs.items()):
-                h = huella(jpg)
-                for d in ds["jpg"]:
-                    copiar_seguro(jpg, d / (codigo + ".jpg"), aplicar, h)
-            for codigo in anulaciones:
-                for d in ds["jpg"]:
-                    anular(d, codigo, aplicar)
+            aplicar_plan_jpgs(plan, jpgs, aplicar)
         verificar_origen(src, before, digest)
         if aplicar:
             src.unlink()

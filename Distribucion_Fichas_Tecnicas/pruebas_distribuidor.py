@@ -17,7 +17,7 @@ def crear_pdf(path, paginas):
         for codigo, tachada in paginas:
             p = doc.new_page(width=842, height=595)
             if codigo:
-                p.insert_text((590, 85), codigo, fontsize=24, color=(.94, .1, .1))
+                p.insert_text((420, 85), codigo, fontsize=18, color=(.94, .1, .1))
             p.insert_text((40, 200), "Ficha de prueba")
             if tachada:
                 p.draw_line((1, 1), (841, 594), color=(1, 0, 0), width=1)
@@ -49,6 +49,128 @@ class Pruebas(unittest.TestCase):
             d.examinar({self.inbox: ("BELEN", self.ds)}, self.inbox, "simular", self.ajustes)
         self.assertIn("archivo.txt", "\n".join(logs.output))
         self.assertNotIn(".gitkeep", "\n".join(logs.output))
+
+    def test_normalizacion_codigos(self):
+        pares = [
+            ("123 ar zz", "123 AR ZZ"),
+            ("123 AR ZZ 04", "123 AR ZZ 04"),
+            ("123 AR ZZ niÑo c=ab12345", "123 AR ZZ C=AB12345 NIÑO"),
+            ("123 AR ZZ c = a niÑa", "123 AR ZZ C=A NIÑA"),
+            ("123 AR ZZ Niños", "123 AR ZZ NIÑOS"),
+            ("123 AR ZZ 04 NIÑOS C=X123", "123 AR ZZ 04 C=X123 NIÑOS"),
+        ]
+        for original, esperado in pares:
+            self.assertEqual(d.normalizar_codigo(original), esperado)
+        for invalido in ("123 AR ZZ C=", "123 AR ZZ NIÑAS", "123 AR ZZ NIÑO NIÑA",
+                         "123 AR ZZ C=AB C=CD", "123 AR ZZ EXTRA", "123 AR ZZ C=A/B"):
+            self.assertIsNone(d.normalizar_codigo(invalido))
+        self.assertEqual(d.identidades_jpg("123 ar zz niños c=xyz eliminado"),
+                         [("123 AR ZZ C=XYZ NIÑOS", True)])
+        self.assertEqual(d.identidades_jpg("123_AR_ZZ_C=XYZ_NIÑO-Eliminado"),
+                         [("123 AR ZZ C=XYZ NIÑO", True)])
+        self.assertEqual(d.identidades_jpg("123 AR ZZ NIÑOeliminado"),
+                         [("123 AR ZZ NIÑO", True)])
+        self.assertEqual(len(d.identidades_jpg("123 AR ZZ C=XYZeliminado")), 2)
+
+    def test_actualiza_jpg_antiguos_y_anula(self):
+        pdf = self.inbox/"Variantes.pdf"
+        casos = [
+            ("123 AR ZZ niños c=xyz.jpg", "123 AR ZZ C=XYZ NIÑOS.jpg"),
+            ("456 R1 ZZ c=AB.jpg", "456 R1 ZZ C=AB.jpg"),
+            ("789 R2 ZZ niño.jpg", "789 R2 ZZ NIÑO_eliminado.jpg"),
+            ("321 R1 ZZ niña eliminado.JPG", "321 R1 ZZ NIÑA_eliminado.jpg"),
+            ("654 R1 ZZ C=15.jpg", "654 R1 ZZ C=15_eliminado.jpg"),
+        ]
+        for viejo, _ in casos:
+            self.previous(viejo)
+        self.previous("123 AR ZZ.jpg")
+        self.previous("123 AR ZZ C=XYZ NIÑA.jpg")
+        self.previous("123 AR ZZ C=ABC NIÑOS.jpg")
+        crear_pdf(pdf, [
+            ("123 AR ZZ C=xyz Niños", False),
+            ("456 R1 ZZ C=AB", False),
+            ("456 R1 ZZ c=ab", True),
+            ("789 R2 ZZ niño", True),
+            ("321 R1 ZZ NIÑA", True),
+            ("654 R1 ZZ C=15", True),
+            ("654 R1 ZZ C=12345 NIÑOS", False),
+        ])
+        original = pdf.read_bytes()
+        antes = {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()}
+        d.procesar(pdf, "SOFIA", self.ds, self.ajustes, False)
+        self.assertTrue(pdf.is_file())
+        self.assertEqual(antes, {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()})
+        self.assertTrue(all(not list(p.iterdir()) for p in self.ds["pdf"]))
+        d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        self.assertFalse(pdf.exists())
+        esperados = {nuevo for _, nuevo in casos} | {
+            "123 AR ZZ.jpg", "123 AR ZZ C=XYZ NIÑA.jpg",
+            "123 AR ZZ C=ABC NIÑOS.jpg", "654 R1 ZZ C=12345 NIÑOS.jpg"}
+        for carpeta in self.ds["jpg"]:
+            self.assertEqual({p.name for p in carpeta.iterdir()}, esperados)
+            for viejo, nuevo in casos:
+                if nuevo.endswith("_eliminado.jpg"):
+                    self.assertEqual((carpeta/nuevo).read_bytes(), antes[carpeta/viejo])
+                else:
+                    self.assertNotEqual((carpeta/nuevo).read_bytes(), antes[carpeta/viejo])
+            for ajeno in ("123 AR ZZ.jpg", "123 AR ZZ C=XYZ NIÑA.jpg", "123 AR ZZ C=ABC NIÑOS.jpg"):
+                self.assertEqual((carpeta/ajeno).read_bytes(), antes[carpeta/ajeno])
+        pdf.write_bytes(original)
+        d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        for carpeta in self.ds["jpg"]:
+            self.assertEqual({p.name for p in carpeta.iterdir()}, esperados)
+        for carpeta in self.ds["pdf"]:
+            self.assertEqual((carpeta/pdf.name).read_bytes(), original)
+
+    def test_conflicto_en_un_destino_no_modifica_ninguno(self):
+        pdf = self.inbox/"Conflicto.pdf"
+        self.previous("123 AR ZZ niños c=xyz.jpg")
+        Image.new("RGB",(32,32),"green").save(self.ds["jpg"][1]/"123 AR ZZ C=XYZ NIÑOS.jpg")
+        crear_pdf(pdf, [("123 AR ZZ C=xyz Niños", False)])
+        antes = {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()}
+        for aplicar in (False, True):
+            with self.assertRaisesRegex(ValueError, "CONFLICTO JPG"):
+                d.procesar(pdf, "SOFIA", self.ds, self.ajustes, aplicar)
+            self.assertTrue(pdf.exists())
+            self.assertEqual(antes, {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()})
+            self.assertTrue(all(not list(p.iterdir()) for p in self.ds["pdf"]))
+
+    def test_reintento_si_falla_copia_despues_de_normalizar(self):
+        from unittest.mock import patch
+        pdf = self.inbox/"Reintento.pdf"
+        self.previous("123 AR ZZ niños c=xyz.jpg")
+        crear_pdf(pdf, [("123 AR ZZ C=XYZ NIÑOS", False)])
+        copia = d.copiar_seguro
+        def fallar(src, dst, *args, **kwargs):
+            if dst.parent == self.ds["jpg"][0]:
+                raise OSError("Fallo de copia simulado")
+            return copia(src, dst, *args, **kwargs)
+        with patch.object(d, "copiar_seguro", side_effect=fallar):
+            with self.assertRaises(OSError):
+                d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        self.assertTrue(pdf.is_file())
+        self.assertEqual({p.name for p in self.ds["jpg"][0].iterdir()},
+                         {"123 AR ZZ C=XYZ NIÑOS.jpg"})
+        d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        self.assertFalse(pdf.exists())
+        for carpeta in self.ds["jpg"]:
+            self.assertEqual({p.name for p in carpeta.iterdir()}, {"123 AR ZZ C=XYZ NIÑOS.jpg"})
+
+    def test_anulado_no_se_reactiva_y_nombre_ambiguo(self):
+        pdf = self.inbox/"Bloqueado.pdf"
+        self.previous("123 AR ZZ C=XYZ eliminado.jpg")
+        crear_pdf(pdf, [("123 AR ZZ C=xyz", False)])
+        with self.assertRaisesRegex(ValueError, "PRODUCTO ANULADO"):
+            d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        self.assertTrue(pdf.exists())
+        pdf.unlink()
+        for carpeta in self.ds["jpg"]:
+            (carpeta/"123 AR ZZ C=XYZ eliminado.jpg").rename(carpeta/"123 AR ZZ C=XYZeliminado.jpg")
+        crear_pdf(pdf, [("123 AR ZZ C=xyz", True)])
+        with self.assertRaisesRegex(ValueError, "NOMBRE JPG AMBIGUO"):
+            d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        self.assertTrue(pdf.exists())
+        self.assertTrue(all(not list(p.iterdir()) for p in self.ds["pdf"]))
 
     def test_pdf_casos_y_simulacion(self):
         pdf = self.inbox/"Fichas.pdf"
