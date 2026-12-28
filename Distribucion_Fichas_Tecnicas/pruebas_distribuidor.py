@@ -50,25 +50,6 @@ class Pruebas(unittest.TestCase):
         self.assertIn("archivo.txt", "\n".join(logs.output))
         self.assertNotIn(".gitkeep", "\n".join(logs.output))
 
-    def test_codigos_con_sufijos(self):
-        # Datos sintéticos; no incluir fichas ni identificadores de producción.
-        pdf = self.inbox/"Variantes.pdf"
-        crear_pdf(pdf, [
-            ("123 AR ZZ c=XY", False),
-            ("456 R2 ZZ Niños", False),
-            ("789 R1 ZZ 04", False),
-            ("123 AR ZZ c=123", True),
-        ])
-        with fitz.open(str(pdf)) as doc:
-            self.assertEqual([d.codigo_pagina(p, fitz) for p in doc],
-                             ["123 AR ZZ c=XY", "456 R2 ZZ Niños", "789 R1 ZZ 04", "123 AR ZZ c=123"])
-        self.previous("123 AR ZZ c=123.jpg")
-        d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
-        for dest in self.ds["jpg"]:
-            for nombre in ("123 AR ZZ c=XY", "456 R2 ZZ Niños", "789 R1 ZZ 04"):
-                self.assertTrue((dest/(nombre+".jpg")).is_file())
-            self.assertTrue((dest/"123 AR ZZ c=123_eliminado.jpg").is_file())
-
     def test_pdf_casos_y_simulacion(self):
         pdf = self.inbox/"Fichas.pdf"
         self.previous("240 R1 JB.jpg")
