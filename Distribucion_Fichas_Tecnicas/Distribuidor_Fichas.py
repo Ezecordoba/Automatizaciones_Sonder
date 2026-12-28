@@ -15,7 +15,7 @@ from collections import defaultdict
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
-CODIGO = re.compile(r"[0-9]{3} [A-Z0-9]{2} [A-Z0-9]{2}(?: [A-Z0-9]{2})?")
+CODIGO = re.compile(r"[0-9]{3} [A-Z0-9]{2} [A-Z0-9]{2}(?: [A-Z0-9]{2}| C=[A-Z0-9]{2,3}| NIÑOS)?")
 NOMBRE_INI = "configuracion_distribucion_fichas.ini"
 LOG = logging.getLogger("distribuidor")
 
@@ -263,6 +263,10 @@ def codigo_pagina(page, fitz):
                 if r >= 120 and r - g >= 50 and r - b >= 50:
                     red = True
             if red:
+                # Mantener la escritura habitual de los sufijos en el nombre del JPG.
+                text = re.sub(r" C=([A-Z0-9]{2,3})$", r" c=\1", text)
+                if text.endswith(" NIÑOS"):
+                    text = text[:-5] + "Niños"
                 candidates.add(text)
     if len(candidates) != 1:
         raise ValueError("Código principal no identificado de forma única (página {}): {}".format(
