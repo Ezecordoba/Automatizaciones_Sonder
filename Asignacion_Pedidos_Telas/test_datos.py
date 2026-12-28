@@ -88,3 +88,11 @@ class Filtros(unittest.TestCase):
                          ('1=1', {}))
         with self.assertRaises(ValueError):
             datos.condiciones_busqueda(datos.CAMPOS, [10]*3+[4], ['', '', '', '12,x'])
+
+    def test_buscar_campo_baño(self):
+        esquema = ('stock_materiaprima', list(datos.CAMPOS), [10, 10, 10, 4, 4])
+        with patch.object(datos, 'conexion') as conexion, patch.object(datos, 'esquema', return_value=esquema), \
+                patch.object(datos, 'nombres', return_value={'ancho', 'baño'}), patch.object(datos, 'leer') as leer:
+            conexion.return_value.__enter__.return_value = (None, conexion, None)
+            datos.buscar([''] * 4)
+            self.assertIn('[Ancho],[baño]', leer.call_args.args[1])

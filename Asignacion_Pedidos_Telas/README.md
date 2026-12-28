@@ -25,7 +25,7 @@ Este formulario permite reunir partidas de varias búsquedas, asignarles un mism
 
 Dentro de cada casilla alcanza con que coincida un valor. Entre casillas se deben cumplir todas las condiciones. Las listas se combinan libremente. Para elegir solo material 001 con color 014 y material 013 con color 020, hacé dos búsquedas y marcá las filas de cada una.
 
-Las columnas **ancho_util** y **baño** muestran los campos `Ancho` y `baños` de Access. Son informativas. La única columna del stock que se modifica es `nro_pedido`.
+Las columnas **ancho_util** y **baño** muestran los campos `Ancho` y `baño` de Access. Son informativas. La única columna del stock que se modifica es `nro_pedido`.
 
 ## Preparación en Windows
 
@@ -60,7 +60,7 @@ ruta_mdb_auditoria = Auditoria.mdb
 1. `conexion` lee el INI y abre ambas bases en el mismo espacio de trabajo de DAO. Crea `asign_pedido_tela` en Auditoria si falta. No crea los archivos MDB.
 2. `esquema` reconoce `stock_materiaprima` o `stock_materia_prima` y admite `cod_materia` como alternativa a `cod_material`.
 3. `condiciones_busqueda` separa las listas, quita espacios y valores repetidos y prepara parámetros para las condiciones SQL IN. Combina los campos con AND. Los códigos de texto conservan los ceros iniciales. Los campos numéricos se convierten a enteros.
-4. `buscar` devuelve material, subcódigo, color, partida, pedido, ancho y baños, en ese orden. `buscar_en_hilo` prepara y libera la conexión con los componentes de Windows del hilo de búsqueda.
+4. `buscar` devuelve material, subcódigo, color, partida, pedido, ancho y baño, en ese orden. `buscar_en_hilo` prepara y libera la conexión con los componentes de Windows del hilo de búsqueda.
 5. `guardar` y `aplicar` usan una transacción para el lote. Cada actualización comprueba los cuatro identificadores y el pedido original. Si hay duplicados, otra persona cambió el pedido o falla la auditoría, se solicita revertir todo el lote. Para revisar una fila desactualizada, desmarcala y volvé a buscarla antes de reintentar.
 6. La auditoría guarda los códigos y pedidos como texto. Conserva `cod_material`, `cod_sub`, `cod_color`, `partida`, `nro_pedido_viejo`, `nro_pedido_nuevo`, `ultima_actualizacion` y `usuario`. La fecha incluye la hora.
 
