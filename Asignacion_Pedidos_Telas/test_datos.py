@@ -104,8 +104,8 @@ class Filtros(unittest.TestCase):
         db.execute('CREATE TABLE stock_materiaprima (' + ','.join(datos.CAMPOS) +
                    ', Ancho, baño, stock_aduanero, tubos)')
         db.executemany('INSERT INTO stock_materiaprima (partida,stock_aduanero,tubos) VALUES (?,?,?)',
-                       [(1, 10.5, 2), (2, -4, 1), (3, 5, -5), (4, None, 3), (5, -1, 4)])
-        self.assertEqual([fila[7] for fila in db.execute(sql)], [12.5, 0, 0, 0, 3])
+                       [(1, 10.5, 2), (2, -4, 1), (3, 5, -5), (4, None, 3), (5, -1, 4), (6, 0, 10)])
+        self.assertEqual([(fila[3], fila[7]) for fila in db.execute(sql)], [(1, 12.5), (3, 0)])
 
 
 class Configuracion(unittest.TestCase):

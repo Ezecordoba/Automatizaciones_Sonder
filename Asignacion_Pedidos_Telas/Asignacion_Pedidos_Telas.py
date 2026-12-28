@@ -76,7 +76,7 @@ class Panel(tk.Tk):
         self.bind('<Button-5>', self.rueda)
         for tecla, paso in [('Prior', -1), ('Next', 1), ('Home', -999999), ('End', 999999)]:
             self.cv.bind('<'+tecla+'>', lambda e, p=paso: self.desplazar(0, p*self.capacidad))
-        self.estado = 'Ingresá filtros o pulsá Buscar para ver todo el stock.'
+        self.estado = 'Ingresá filtros o pulsá Buscar para ver el stock disponible.'
         self.consulta = None
         self.pendiente = None
         self.sondeo = None
@@ -191,7 +191,12 @@ class Panel(tk.Tk):
             for col, indice in enumerate((0, 1, 2, 3, 5, 6, 7, 4)):
                 valor = fila[indice]
                 vacio = valor in (None, '')
-                texto = mostrar(valor) if indice == 4 else '' if vacio else str(valor)
+                if indice == 7:
+                    texto = f'{valor:.2f}'
+                elif indice == 4:
+                    texto = mostrar(valor)
+                else:
+                    texto = '' if vacio else str(valor)
                 self.texto(centros[col], y+alto/2, texto, 15,
                            SUAVE if vacio else TEXTO, ancla='center')
             self.casilla(centros[-1], y+alto/2, activo)
@@ -280,7 +285,7 @@ class Panel(tk.Tk):
         for e in self.entradas[:4]:
             e.delete(0, 'end')
         self.pendiente = None
-        self.vaciar('Ingresá filtros o pulsá Buscar para ver todo el stock.')
+        self.vaciar('Ingresá filtros o pulsá Buscar para ver el stock disponible.')
 
     def vaciar(self, estado):
         self.estado = estado

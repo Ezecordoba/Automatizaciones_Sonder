@@ -6,7 +6,7 @@ Este formulario permite reunir partidas de varias búsquedas, asignarles un mism
 
 1. Abrí `Asignacion_Pedidos_Telas.exe`. Arriba a la derecha aparece el usuario de Windows que quedará en la auditoría. La tabla empieza vacía para que puedas escribir sin esperar la carga del stock.
 2. Completá uno o varios de los cuatro filtros. Podés copiar una lista con comas, incluso con espacios entre valores. Dejá vacío cualquier campo que no quieras restringir.
-3. Pulsá **Buscar** o Enter en un filtro. Buscar con todos los campos vacíos consulta el stock completo y puede tardar. Podés seguir escribiendo mientras se procesa la consulta.
+3. Pulsá **Buscar** o Enter en un filtro. Todas las búsquedas muestran únicamente filas con `stock_aduanero > 0`, incluso si hay tubos. Sin filtros se consulta todo el stock disponible. Podés seguir escribiendo mientras se procesa la consulta.
 4. Marcá las filas haciendo clic en la fila o en su casilla. La casilla del encabezado marca o desmarca todos los resultados de la búsqueda actual, incluso los que están por debajo de la pantalla.
 5. Cambiá los filtros y buscá otra vez. Las filas seleccionadas que quedan fuera del filtro aparecen primero, con una línea verde a la izquierda. El contador las separa de los resultados. Si una fila vuelve a coincidir, sigue marcada en su lugar entre los resultados.
 6. Revisá el resumen de la derecha. Incluye **todas** las seleccionadas. El color naranja señala los pedidos existentes. Para quitar una fila, hacé clic otra vez. Si estaba fuera del filtro desaparece de la tabla. **Limpiar** borra los filtros y deja a la vista únicamente las filas marcadas.
@@ -25,7 +25,7 @@ Este formulario permite reunir partidas de varias búsquedas, asignarles un mism
 
 Dentro de cada casilla alcanza con que coincida un valor. Entre casillas se deben cumplir todas las condiciones. Las listas se combinan libremente. Para elegir solo material 001 con color 014 y material 013 con color 020, hacé dos búsquedas y marcá las filas de cada una.
 
-Las columnas **ancho_util** y **baño** muestran los campos `Ancho` y `baño` de Access. La columna **peso_st (kg)** muestra la suma de `stock_aduanero` y `tubos` cuando es positiva. Si la suma es cero, negativa o nula, muestra 0. Las tres columnas son informativas. La única columna del stock que se modifica es `nro_pedido`.
+Las columnas **ancho_util** y **baño** muestran los campos `Ancho` y `baño` de Access. La columna **peso_st (kg)** muestra la suma de `stock_aduanero` y `tubos` cuando es positiva, redondeada a dos decimales. Si la suma es cero, negativa o nula, muestra 0.00. Las tres columnas son informativas. La única columna del stock que se modifica es `nro_pedido`.
 
 ## Preparación en Windows
 

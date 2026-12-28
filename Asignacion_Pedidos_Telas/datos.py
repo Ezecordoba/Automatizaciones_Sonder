@@ -155,7 +155,7 @@ def buscar(filtros):
         campos = ','.join('[{}]'.format(c) for c in cols + ['Ancho', 'baño'])
         suma = '([stock_aduanero] + [tubos])'
         campos += ', IIf({0} > 0, {0}, 0) AS [peso_st]'.format(suma)
-        sql = 'SELECT {} FROM [{}] WHERE {} ORDER BY [partida]'.format(campos, tabla, where)
+        sql = 'SELECT {} FROM [{}] WHERE [stock_aduanero] > 0 AND ({}) ORDER BY [partida]'.format(campos, tabla, where)
         return list(leer(db, sql, params)), tipos[-1]
 
 

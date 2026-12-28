@@ -78,7 +78,7 @@ class Pantalla(unittest.TestCase):
 
     def test_acumular_partidas(self):
         a = ('001', '01', '07', 15, None, 150, 'B1', 12.5)
-        b = ('013', '02', '08', 15, 18, 156, 'B2', 0)
+        b = ('013', '02', '08', 15, 18, 156, 'B2', 4.567)
         try:
             panel = Panel('demo')
         except tk.TclError as exc:
@@ -99,6 +99,9 @@ class Pantalla(unittest.TestCase):
         panel.alternar(0)
         buscar('013', [b])
         self.assertEqual(panel.filas, [a, b])
+        textos = [panel.cv.itemcget(i, 'text') for i in panel.cv.find_all() if panel.cv.type(i) == 'text']
+        self.assertIn('12.50', textos)
+        self.assertIn('4.57', textos)
         self.assertEqual(panel.fuera, 1)
         panel.todas()
         panel.todas()
