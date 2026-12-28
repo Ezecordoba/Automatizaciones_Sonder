@@ -102,7 +102,7 @@ destino_jpg_2 = C:\Ejemplo\JPG_Producto
 
 1. Abre el PDF y recorre todas las páginas.
 2. Busca el código principal en la parte superior derecha, en texto rojo de tamaño suficiente. No usa el nombre del PDF ni el número de página como código.
-3. Detecta una línea diagonal que atraviesa la página, primero a partir de líneas/anotaciones del PDF y, como respaldo, por análisis de la diagonal roja de la imagen.
+3. Detecta una línea diagonal que atraviesa la página, primero a partir de líneas/anotaciones del PDF y, como respaldo, por análisis de la diagonal roja de la imagen. Si PyMuPDF produce un error al leer los vectores (por ejemplo, al combinar trazados), registra el fallo y utiliza la detección por imagen. Si tampoco puede analizar la imagen, el PDF se conserva en tránsito y no se modifican los destinos.
 4. Agrupa las páginas por el **código completo normalizado**, incluyendo color e identificación infantil si existen.
 5. Decide qué páginas convertir y cuáles representan anulaciones, de acuerdo con la sección 6.
 6. Renderiza y valida los JPG de las páginas vigentes en una carpeta temporal. Por defecto, el lado mayor es de 2048 píxeles, manteniendo la proporción, con calidad JPEG 95, perfil sRGB y sin submuestreo de color.
@@ -245,6 +245,7 @@ El historial diario está en `Logs\Historial_AAAA-MM-DD.txt`, junto al INI selec
 | `PRODUCTO ANULADO CON PAGINA VIGENTE` | Una reactivación no prevista; revisar el caso. |
 | `ANULACION SIN JPG PREVIO` | Se registró una anulación, pero no había JPG que renombrar. |
 | `PENDIENTE POR ARCHIVO ANTERIOR` | Otra ficha anterior con destinos compartidos falló; resolverla y reintentar. |
+| `DETECCION VECTORIAL FALLIDA` / `RESPALDO IMAGEN` | Falló la lectura vectorial de una página; se utilizó la detección de la diagonal roja por imagen. Revisar el resultado en la prueba. |
 | `ERROR` | Revisar el detalle (ruta, archivo, código o permiso); el archivo de origen permanece. |
 
 El resumen final muestra los procesados o simulados, pendientes y errores. La salida del programa es 1 si hay errores y 0 si no los hay (los pendientes por estabilidad no cuentan como errores).
@@ -270,7 +271,7 @@ Dentro de `Distribuidor_Fichas.py`, las funciones se organizan por responsabilid
 | Entrada y ejecución | `main`, `configurar_log`, `bloqueo`, `examinar` | Interpretan argumentos, arman el log, impiden dos ejecuciones y recorren el tránsito. |
 | Configuración | `cargar_config`, `expandir_rutas`, `verificar_destinos` | Convierten el INI en rutas concretas y comprueban la estructura. |
 | Distribución | `procesar`, `snapshot`, `verificar_origen`, `copiar_seguro`, `huella` | Coordinan las operaciones, protegen el archivo de entrada y verifican copias. |
-| PDF | `analizar_pdf`, `codigo_pagina`, `diagonal_vectorial`, `diagonal_roja_raster`, `render_jpg` | Identifican los códigos, determinan tachados, agrupan páginas y generan JPG. |
+| PDF | `analizar_pdf`, `codigo_pagina`, `detectar_tachado`, `diagonal_vectorial`, `diagonal_roja_raster`, `render_jpg` | Identifican los códigos, determinan tachados, agrupan páginas y generan JPG. |
 | Nombres de Sofía | `normalizar_codigo`, `identidades_jpg` | Estandarizan códigos y reconocen nombres históricos. |
 | Plan de JPG | `planificar_jpgs`, `aplicar_plan_jpgs`, `renombrar_jpg` | Revisan coincidencias antes de escribir, detectan conflictos y ejecutan renombrados/actualizaciones. |
 | JPG de Belén | `verificar_jpg` | Comprueba que el original sea JPEG, sin modificar su contenido. |

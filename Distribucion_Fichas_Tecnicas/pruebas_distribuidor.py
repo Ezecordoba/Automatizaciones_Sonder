@@ -172,6 +172,39 @@ class Pruebas(unittest.TestCase):
         self.assertTrue(pdf.exists())
         self.assertTrue(all(not list(p.iterdir()) for p in self.ds["pdf"]))
 
+    def test_respaldo_imagen_si_falla_lectura_vectorial(self):
+        from unittest.mock import patch
+        pdf = self.inbox/"Respaldo.pdf"
+        self.previous("123 A1 ZZ.jpg")
+        crear_pdf(pdf, [("123 A1 ZZ", True), ("456 A1 ZZ", False)])
+        with patch.object(fitz.Page, "get_drawings", side_effect=SystemError("Fallo vectorial simulado")):
+            with self.assertLogs(d.LOG, level="INFO") as logs:
+                d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        registro = "\n".join(logs.output)
+        self.assertIn("DETECCION VECTORIAL FALLIDA", registro)
+        self.assertIn("RESPALDO IMAGEN | página 1 | TACHADA", registro)
+        self.assertIn("RESPALDO IMAGEN | página 2 | VALIDA", registro)
+        self.assertFalse(pdf.exists())
+        for carpeta in self.ds["jpg"]:
+            self.assertEqual({p.name for p in carpeta.iterdir()},
+                             {"123 A1 ZZ_eliminado.jpg", "456 A1 ZZ.jpg"})
+        for carpeta in self.ds["pdf"]:
+            self.assertTrue((carpeta/pdf.name).is_file())
+
+    def test_si_fallan_ambas_detecciones_conserva_pdf_y_destinos(self):
+        from unittest.mock import patch
+        pdf = self.inbox/"Fallos.pdf"
+        crear_pdf(pdf, [("123 A1 ZZ", False)])
+        self.previous("123 A1 ZZ.jpg")
+        antes = {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()}
+        with patch.object(fitz.Page, "get_drawings", side_effect=SystemError("Fallo vectorial simulado")):
+            with patch.object(d, "diagonal_roja_raster", side_effect=RuntimeError("Fallo imagen simulado")):
+                with self.assertRaisesRegex(RuntimeError, "No se pudo detectar el tachado mediante imagen"):
+                    d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        self.assertTrue(pdf.is_file())
+        self.assertEqual(antes, {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()})
+        self.assertTrue(all(not list(p.iterdir()) for p in self.ds["pdf"]))
+
     def test_pdf_casos_y_simulacion(self):
         pdf = self.inbox/"Fichas.pdf"
         self.previous("240 R1 JB.jpg")

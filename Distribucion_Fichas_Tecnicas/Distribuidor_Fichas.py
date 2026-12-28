@@ -438,6 +438,29 @@ def diagonal_roja_raster(page, fitz, Image):
     return False
 
 
+def detectar_tachado(page, fitz, Image):
+    """Usa la imagen como respaldo si MuPDF no puede leer los vectores."""
+    fallo_vectorial = False
+    try:
+        if diagonal_vectorial(page):
+            return True
+    except Exception as e:
+        # Algunas versiones de PyMuPDF fallan al combinar trazados del PDF.
+        # No abortar si la página todavía se puede analizar visualmente.
+        fallo_vectorial = True
+        LOG.warning("DETECCION VECTORIAL FALLIDA | página %s | %s: %s",
+                    page.number + 1, type(e).__name__, e)
+    try:
+        tachada = diagonal_roja_raster(page, fitz, Image)
+    except Exception as e:
+        raise RuntimeError("No se pudo detectar el tachado mediante imagen (página {}): {}".format(
+            page.number + 1, e)) from e
+    if fallo_vectorial:
+        LOG.info("RESPALDO IMAGEN | página %s | %s", page.number + 1,
+                 "TACHADA" if tachada else "VALIDA")
+    return tachada
+
+
 def render_jpg(page, destino, lado, calidad, fitz, Image, ImageCms):
     zoom = float(lado) / max(page.rect.width, page.rect.height)
     pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csRGB, alpha=False)
@@ -460,7 +483,7 @@ def analizar_pdf(pdf, work, ajustes):
             raise ValueError("PDF vacío, cifrado o inválido")
         for page in doc:
             codigo = codigo_pagina(page, fitz)
-            tachada = diagonal_vectorial(page) or diagonal_roja_raster(page, fitz, Image)
+            tachada = detectar_tachado(page, fitz, Image)
             agrupados[codigo]["tachadas" if tachada else "validas"].append(page.number)
             LOG.info("PAGINA %s | %s | %s", page.number+1, codigo,
                      "TACHADA" if tachada else "VALIDA")
