@@ -58,7 +58,7 @@ class Pruebas(unittest.TestCase):
         primero.touch()
         otro.touch()
         indice = d.IndiceJPG()
-        codigo = "123 A1 ZZ C=007 NIÑOS"
+        codigo = "123 A1 ZZ C=007 N"
         # Conservar incluso el mismo mtime de carpeta: se comprueban nombres reales.
         with patch.object(d, "identidades_jpg", wraps=d.identidades_jpg) as parse:
             plan = d.planificar_jpgs([dest], [codigo], [], indice=indice)
@@ -87,8 +87,8 @@ class Pruebas(unittest.TestCase):
         jpg = self.inbox/"123 A1 ZZ c=007.jpg"
         Image.new("RGB", (20, 20), "green").save(jpg, "JPEG")
         d.procesar(jpg, "BELEN", ds, self.ajustes, True, indice=indice)
-        codigo = "123 A1 ZZ C=007"
-        plan = d.planificar_jpgs(ds["jpg"], [codigo], [], indice=indice)
+        codigo = "123 A1 ZZ 007"
+        plan = d.planificar_jpgs(ds["jpg"], [codigo], [], usuario="BELEN", indice=indice)
         self.assertTrue(all(p[1].name == codigo+".jpg" for p in plan))
         self.assertLessEqual(len(indice.carpetas), 1)
         # El índice no conserva metadatos de tipo de archivo si el nombre sigue igual.
@@ -97,7 +97,7 @@ class Pruebas(unittest.TestCase):
         objetivo.unlink()
         objetivo.mkdir()
         with self.assertRaisesRegex(ValueError, "no es un archivo regular"):
-            d.planificar_jpgs([dest], [codigo], [], indice=indice)
+            d.planificar_jpgs([dest], [codigo], [], usuario="BELEN", indice=indice)
 
     def test_huella_fuente_reutilizada_y_copias_verificadas(self):
         from unittest.mock import patch
@@ -129,7 +129,7 @@ class Pruebas(unittest.TestCase):
                              [True, True, True, True, False, True])
 
     def test_tiempos_en_log_de_lote(self):
-        jpg = self.inbox/"123 A1 ZZ.jpg"
+        jpg = self.inbox/"123 A1 ZZ 007.jpg"
         Image.new("RGB", (30, 15), "red").save(jpg, "JPEG")
         ds = {"jpg": self.ds["jpg"], "pdf": []}
         with self.assertLogs(d.LOG, level="INFO") as logs:
@@ -144,10 +144,13 @@ class Pruebas(unittest.TestCase):
         pares = [
             ("123 ar zz", "123 AR ZZ"),
             ("123 AR ZZ 04", "123 AR ZZ 04"),
-            ("123 AR ZZ niÑo c=ab12345", "123 AR ZZ C=AB12345 NIÑO"),
-            ("123 AR ZZ c = a niÑa", "123 AR ZZ C=A NIÑA"),
-            ("123 AR ZZ Niños", "123 AR ZZ NIÑOS"),
-            ("123 AR ZZ 04 NIÑOS C=X123", "123 AR ZZ 04 C=X123 NIÑOS"),
+            ("123 AR ZZ niÑo c=ab12345", "123 AR ZZ C=AB12345 N"),
+            ("123 AR ZZ c = a niÑa", "123 AR ZZ C=A N"),
+            ("123 AR ZZ Niños", "123 AR ZZ N"),
+            ("123 AR ZZ 04 NIÑOS C=X123", "123 AR ZZ 04 C=X123 N"),
+            ("123 AR ZZ c-KD TE Niña", "123 AR ZZ C=KD N TALLER EXTERNO"),
+            ("123 AR ZZ C - KD PARA TALLER EXTERNO", "123 AR ZZ C=KD TALLER EXTERNO"),
+            ("123 AR ZZ TE", "123 AR ZZ TALLER EXTERNO"),
         ]
         for original, esperado in pares:
             self.assertEqual(d.normalizar_codigo(original), esperado)
@@ -155,26 +158,80 @@ class Pruebas(unittest.TestCase):
                          "123 AR ZZ C=AB C=CD", "123 AR ZZ EXTRA", "123 AR ZZ C=A/B"):
             self.assertIsNone(d.normalizar_codigo(invalido))
         self.assertEqual(d.identidades_jpg("123 ar zz niños c=xyz eliminado"),
-                         [("123 AR ZZ C=XYZ NIÑOS", True)])
-        self.assertEqual(d.identidades_jpg("123_AR_ZZ_C=XYZ_NIÑO-Eliminado"),
-                         [("123 AR ZZ C=XYZ NIÑO", True)])
+                         [("123 AR ZZ C=XYZ N", True)])
+        self.assertEqual(d.identidades_jpg("123_AR_ZZ_C-XYZ_NIÑO-Eliminado"),
+                         [("123 AR ZZ C=XYZ N", True)])
         self.assertEqual(d.identidades_jpg("123 AR ZZ NIÑOeliminado"),
-                         [("123 AR ZZ NIÑO", True)])
+                         [("123 AR ZZ N", True)])
         self.assertEqual(len(d.identidades_jpg("123 AR ZZ C=XYZeliminado")), 2)
+        for color in ("KD", "C=KD", "c=KD", "C-KD", "c-KD"):
+            for inf in ("Niño", "Niña", "Niños", "niño", "niña", "niños",
+                        "NIÑO", "NIÑA", "NIÑOS", "N", "n"):
+                for taller in ("TE", "te", "Taller Externo", "taller externo",
+                               "TALLER EXTERNO", "PARA TALLER EXTERNO"):
+                    self.assertEqual(d.normalizar_codigo("123 A1 ZZ "+color+" "+inf+" "+taller,
+                                                        usuario="BELEN"),
+                                     "123 A1 ZZ KD N TALLER EXTERNO")
+        for color in ("C=KD", "c=KD", "C-KD", "c-KD"):
+            self.assertEqual(d.normalizar_codigo("123 A1 ZZ "+color+" N TE"),
+                             "123 A1 ZZ C=KD N TALLER EXTERNO")
+        self.assertNotEqual(d.normalizar_codigo("123 A1 ZZ KD"),
+                            d.normalizar_codigo("123 A1 ZZ C=KD"))
+        self.assertIsNone(d.normalizar_codigo("123 A1 ZZ TE", usuario="BELEN"))
+
+    def test_sofia_taller_debajo_del_codigo_y_nombre_historico(self):
+        pdf = self.inbox/"Externos.pdf"
+        viejo = "123 A1 ZZ c-KD Niño - Taller externo.JPG"
+        Image.new("RGB", (20,20), "blue").save(self.ds["jpg"][0]/viejo, "JPEG")
+        with fitz.open() as doc:
+            for codigo, etiqueta, y, x in (
+                ("123 A1 ZZ C=KD N", "PARA TALLER EXTERNO", 105, 560),
+                ("456 A1 ZZ c-01", "TE", 105, 560),
+                ("789 A1 ZZ", "TALLER EXTERNO", 250, 560),
+                ("234 A1 ZZ", "Taller Externo", 105, 565),
+                ("345 A1 ZZ", "Taller Externo", 105, 50),
+            ):
+                page = doc.new_page(width=842, height=595)
+                page.insert_text((560, 80), codigo, fontsize=18, color=(1,0,0))
+                page.insert_text((x, y), etiqueta, fontsize=12, color=(1,0,0))
+            doc.save(str(pdf))
+        d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
+        comunes = {"456 A1 ZZ C=01 TALLER EXTERNO.jpg", "789 A1 ZZ.jpg",
+                   "234 A1 ZZ TALLER EXTERNO.jpg", "345 A1 ZZ.jpg"}
+        self.assertEqual({p.name for p in self.ds["jpg"][0].iterdir()}, comunes | {viejo})
+        nuevo = "123 A1 ZZ C=KD N TALLER EXTERNO.jpg"
+        self.assertEqual({p.name for p in self.ds["jpg"][1].iterdir()}, comunes | {nuevo})
+        self.assertEqual((self.ds["jpg"][0]/viejo).read_bytes(),
+                         (self.ds["jpg"][1]/nuevo).read_bytes())
+
+    def test_indice_separa_reglas_de_color_por_persona(self):
+        destino = self.ds["jpg"][0]
+        anterior = destino/"123 A1 ZZ c-KD.jpg"
+        anterior.touch()
+        indice = d.IndiceJPG()
+        b = d.planificar_jpgs([destino], ["123 A1 ZZ KD"], [], usuario="BELEN", indice=indice)
+        s = d.planificar_jpgs([destino], ["123 A1 ZZ C=KD"], [], usuario="SOFIA", indice=indice)
+        self.assertEqual(b[0][1], anterior)
+        self.assertEqual(s[0][1], anterior)
+        (destino/"123 A1 ZZ KD.jpg").touch()
+        s = d.planificar_jpgs([destino], ["123 A1 ZZ C=KD"], [], usuario="SOFIA", indice=indice)
+        self.assertEqual(s[0][1], anterior)
+        with self.assertRaisesRegex(ValueError,"CONFLICTO JPG"):
+            d.planificar_jpgs([destino], ["123 A1 ZZ KD"], [], usuario="BELEN", indice=indice)
 
     def test_actualiza_jpg_antiguos_y_anula(self):
         pdf = self.inbox/"Variantes.pdf"
         casos = [
-            ("123 AR ZZ niños c=xyz.jpg", "123 AR ZZ C=XYZ NIÑOS.jpg"),
-            ("456 R1 ZZ c=AB.jpg", "456 R1 ZZ C=AB.jpg"),
-            ("789 R2 ZZ niño.jpg", "789 R2 ZZ NIÑO_eliminado.jpg"),
-            ("321 R1 ZZ niña eliminado.JPG", "321 R1 ZZ NIÑA_eliminado.jpg"),
+            ("123 AR ZZ niños c=xyz.jpg", "123 AR ZZ niños c=xyz.jpg"),
+            ("456 R1 ZZ c=AB.jpg", "456 R1 ZZ c=AB.jpg"),
+            ("789 R2 ZZ niño.jpg", "789 R2 ZZ N_eliminado.jpg"),
+            ("321 R1 ZZ niña eliminado.JPG", "321 R1 ZZ N_eliminado.jpg"),
             ("654 R1 ZZ C=15.jpg", "654 R1 ZZ C=15_eliminado.jpg"),
         ]
         for viejo, _ in casos:
             self.previous(viejo)
         self.previous("123 AR ZZ.jpg")
-        self.previous("123 AR ZZ C=XYZ NIÑA.jpg")
+        self.previous("123 AR ZZ C=XYZ NIÑA TALLER EXTERNO.jpg")
         self.previous("123 AR ZZ C=ABC NIÑOS.jpg")
         crear_pdf(pdf, [
             ("123 AR ZZ C=xyz Niños", False),
@@ -194,8 +251,8 @@ class Pruebas(unittest.TestCase):
         d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
         self.assertFalse(pdf.exists())
         esperados = {nuevo for _, nuevo in casos} | {
-            "123 AR ZZ.jpg", "123 AR ZZ C=XYZ NIÑA.jpg",
-            "123 AR ZZ C=ABC NIÑOS.jpg", "654 R1 ZZ C=12345 NIÑOS.jpg"}
+            "123 AR ZZ.jpg", "123 AR ZZ C=XYZ NIÑA TALLER EXTERNO.jpg",
+            "123 AR ZZ C=ABC NIÑOS.jpg", "654 R1 ZZ C=12345 N.jpg"}
         for carpeta in self.ds["jpg"]:
             self.assertEqual({p.name for p in carpeta.iterdir()}, esperados)
             for viejo, nuevo in casos:
@@ -203,7 +260,7 @@ class Pruebas(unittest.TestCase):
                     self.assertEqual((carpeta/nuevo).read_bytes(), antes[carpeta/viejo])
                 else:
                     self.assertNotEqual((carpeta/nuevo).read_bytes(), antes[carpeta/viejo])
-            for ajeno in ("123 AR ZZ.jpg", "123 AR ZZ C=XYZ NIÑA.jpg", "123 AR ZZ C=ABC NIÑOS.jpg"):
+            for ajeno in ("123 AR ZZ.jpg", "123 AR ZZ C=XYZ NIÑA TALLER EXTERNO.jpg", "123 AR ZZ C=ABC NIÑOS.jpg"):
                 self.assertEqual((carpeta/ajeno).read_bytes(), antes[carpeta/ajeno])
         pdf.write_bytes(original)
         d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
@@ -215,7 +272,7 @@ class Pruebas(unittest.TestCase):
     def test_conflicto_en_un_destino_no_modifica_ninguno(self):
         pdf = self.inbox/"Conflicto.pdf"
         self.previous("123 AR ZZ niños c=xyz.jpg")
-        Image.new("RGB",(32,32),"green").save(self.ds["jpg"][1]/"123 AR ZZ C=XYZ NIÑOS.jpg")
+        Image.new("RGB",(32,32),"green").save(self.ds["jpg"][1]/"123 AR ZZ C=XYZ NIÑA.jpg")
         crear_pdf(pdf, [("123 AR ZZ C=xyz Niños", False)])
         antes = {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()}
         for aplicar in (False, True):
@@ -225,7 +282,7 @@ class Pruebas(unittest.TestCase):
             self.assertEqual(antes, {p: p.read_bytes() for carpeta in self.ds["jpg"] for p in carpeta.iterdir()})
             self.assertTrue(all(not list(p.iterdir()) for p in self.ds["pdf"]))
 
-    def test_reintento_si_falla_copia_despues_de_normalizar(self):
+    def test_reintento_si_falla_copia_con_nombre_historico(self):
         from unittest.mock import patch
         pdf = self.inbox/"Reintento.pdf"
         self.previous("123 AR ZZ niños c=xyz.jpg")
@@ -240,11 +297,11 @@ class Pruebas(unittest.TestCase):
                 d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
         self.assertTrue(pdf.is_file())
         self.assertEqual({p.name for p in self.ds["jpg"][0].iterdir()},
-                         {"123 AR ZZ C=XYZ NIÑOS.jpg"})
+                         {"123 AR ZZ niños c=xyz.jpg"})
         d.procesar(pdf, "SOFIA", self.ds, self.ajustes, True)
         self.assertFalse(pdf.exists())
         for carpeta in self.ds["jpg"]:
-            self.assertEqual({p.name for p in carpeta.iterdir()}, {"123 AR ZZ C=XYZ NIÑOS.jpg"})
+            self.assertEqual({p.name for p in carpeta.iterdir()}, {"123 AR ZZ niños c=xyz.jpg"})
 
     def test_anulado_no_se_reactiva_y_nombre_ambiguo(self):
         pdf = self.inbox/"Bloqueado.pdf"
@@ -348,27 +405,26 @@ class Pruebas(unittest.TestCase):
             pdf.unlink()
 
     def test_belen_normaliza_y_conserva_bytes(self):
-        jpg = self.inbox/"123 A1 ZZ Niños c=007.JPEG"
+        jpg = self.inbox/"123 A1 ZZ Niños c=007 TE.JPEG"
         Image.new("RGB", (47, 19), "red").save(jpg, "JPEG", quality=72)
         original = jpg.read_bytes()
-        self.previous("123 a1 zz c=007 niños.jpg")
-        self.previous("123 A1 ZZ C=008 NIÑOS.jpg")
-        self.previous("123 A1 ZZ C=007 NIÑA.jpg")
-        self.previous("123 A1 ZZ.jpg")
         ds = {"jpg": self.ds["jpg"], "pdf": []}
+        antiguo = "123 a1 zz c-007 niña - Taller externo.JPG"
+        Image.new("RGB",(32,32),"blue").save(ds["jpg"][0]/antiguo, "JPEG")
+        # En el segundo destino nunca hubo esa ficha: crear nombre nuevo limpio.
+        ajenos = ("123 A1 ZZ C=008 NIÑOS TE.jpg", "123 A1 ZZ C=007 NIÑA.jpg", "123 A1 ZZ 007.jpg")
+        for nombre in ajenos:
+            self.previous(nombre)
         antes = {p: p.read_bytes() for carpeta in ds["jpg"] for p in carpeta.iterdir()}
         d.procesar(jpg, "BELEN", ds, self.ajustes, False)
         self.assertTrue(jpg.exists())
         self.assertEqual(antes, {p: p.read_bytes() for carpeta in ds["jpg"] for p in carpeta.iterdir()})
         d.procesar(jpg, "BELEN", ds, self.ajustes, True)
         self.assertFalse(jpg.exists())
-        nombre = "123 A1 ZZ C=007 NIÑOS.jpg"
-        for carpeta in ds["jpg"]:
-            self.assertEqual({p.name for p in carpeta.iterdir()},
-                             {nombre, "123 A1 ZZ C=008 NIÑOS.jpg",
-                              "123 A1 ZZ C=007 NIÑA.jpg", "123 A1 ZZ.jpg"})
+        for carpeta, nombre in zip(ds["jpg"], (antiguo, "123 A1 ZZ 007 N TALLER EXTERNO.jpg")):
+            self.assertEqual({p.name for p in carpeta.iterdir()}, {nombre} | set(ajenos))
             self.assertEqual((carpeta/nombre).read_bytes(), original)
-            for ajeno in ("123 A1 ZZ C=008 NIÑOS.jpg", "123 A1 ZZ C=007 NIÑA.jpg", "123 A1 ZZ.jpg"):
+            for ajeno in ajenos:
                 self.assertEqual((carpeta/ajeno).read_bytes(), antes[carpeta/ajeno])
 
     def test_belen_anula_con_imagen_recibida_y_reintenta(self):
@@ -381,7 +437,7 @@ class Pruebas(unittest.TestCase):
         carpeta = ds["jpg"][1]
         (carpeta/"123 a1 zz c=KD niña.jpg").rename(carpeta/"123 A1 ZZ NIÑA c=KD eliminado.JPG")
         d.procesar(jpg, "BELEN", ds, self.ajustes, True)
-        nombre = "123 A1 ZZ C=KD NIÑA_eliminado.jpg"
+        nombre = "123 A1 ZZ KD N_eliminado.jpg"
         for carpeta in ds["jpg"]:
             self.assertEqual({p.name for p in carpeta.iterdir()}, {nombre})
             self.assertEqual((carpeta/nombre).read_bytes(), original)
@@ -389,11 +445,11 @@ class Pruebas(unittest.TestCase):
         d.procesar(jpg, "BELEN", ds, self.ajustes, True)
         self.assertFalse(jpg.exists())
         # Un JPG ya marcado como eliminado puede distribuirse sin copia previa.
-        nuevo = self.inbox/"456 A1 ZZ NIÑO eliminado.jpg"
+        nuevo = self.inbox/"456 A1 ZZ 004 NIÑO eliminado.jpg"
         nuevo.write_bytes(original)
         d.procesar(nuevo, "BELEN", ds, self.ajustes, True)
         for carpeta in ds["jpg"]:
-            self.assertEqual((carpeta/"456 A1 ZZ NIÑO_eliminado.jpg").read_bytes(), original)
+            self.assertEqual((carpeta/"456 A1 ZZ 004 N_eliminado.jpg").read_bytes(), original)
 
     def test_belen_conflicto_en_segundo_destino_no_modifica_primero(self):
         jpg = self.inbox/"123 A1 ZZ c=007 NIÑOS.jpg"
@@ -411,6 +467,7 @@ class Pruebas(unittest.TestCase):
     def test_belen_nombre_no_reconocido_ambiguo_y_no_reactivacion(self):
         ds = {"jpg": self.ds["jpg"], "pdf": []}
         for nombre, motivo in (("producto.jpg", "CODIGO JPG DE ENTRADA NO RECONOCIDO"),
+                                ("123 A1 ZZ TE.jpg", "CODIGO JPG DE ENTRADA NO RECONOCIDO"),
                                 ("123 A1 ZZ C=KDeliminado.jpg", "NOMBRE JPG DE ENTRADA AMBIGUO")):
             jpg = self.inbox/nombre
             Image.new("RGB", (40, 20), "red").save(jpg, "JPEG")
@@ -418,14 +475,14 @@ class Pruebas(unittest.TestCase):
                 d.procesar(jpg, "BELEN", ds, self.ajustes, True)
             self.assertTrue(jpg.is_file())
             self.assertTrue(all(not list(p.iterdir()) for p in ds["jpg"]))
-        self.previous("123 A1 ZZ NIÑO eliminado.jpg")
-        jpg = self.inbox/"123 A1 ZZ NIÑO.jpg"
+        self.previous("123 A1 ZZ 007 NIÑO eliminado.jpg")
+        jpg = self.inbox/"123 A1 ZZ 007 NIÑO.jpg"
         Image.new("RGB", (40, 20), "red").save(jpg, "JPEG")
         with self.assertRaisesRegex(ValueError, "PRODUCTO ANULADO CON JPG VIGENTE"):
             d.procesar(jpg, "BELEN", ds, self.ajustes, True)
         self.assertTrue(jpg.exists())
         for carpeta in ds["jpg"]:
-            self.assertEqual({p.name for p in carpeta.iterdir()}, {"123 A1 ZZ NIÑO eliminado.jpg"})
+            self.assertEqual({p.name for p in carpeta.iterdir()}, {"123 A1 ZZ 007 NIÑO eliminado.jpg"})
 
     def test_belen_destino_faltante_reintento_y_actualizacion(self):
         jpg=self.inbox/"051 R1 FP 04.jpg"
@@ -446,7 +503,7 @@ class Pruebas(unittest.TestCase):
 
     def test_fallo_en_mitad_reintento(self):
         from unittest.mock import patch
-        jpg=self.inbox/"123 A1 ZZ.jpg"
+        jpg=self.inbox/"123 A1 ZZ 004.jpg"
         Image.new("RGB",(40,20),"green").save(jpg,"JPEG")
         ds={"jpg":self.ds["jpg"],"pdf":[]}
         original=d.copiar_seguro

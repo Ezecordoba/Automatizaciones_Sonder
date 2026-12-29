@@ -6,7 +6,7 @@ Automatización de Sonder para distribuir fichas a varias ubicaciones a partir d
 
 | Persona | Qué guarda en tránsito | Qué hace el distribuidor |
 | --- | --- | --- |
-| Belén | JPG o JPEG | Normaliza el código a partir del nombre y copia el archivo original a todos los destinos JPG configurados, sin cambiar su contenido. |
+| Belén | JPG o JPEG | Identifica el producto por el nombre y copia el JPG original a todos sus destinos, conservando el nombre histórico vigente si existe. |
 | Sofía | PDF de una o varias páginas | Copia el PDF completo a todos sus destinos PDF, extrae las páginas vigentes como JPG, actualiza las fichas anteriores y gestiona las anulaciones. |
 
 Las carpetas de tránsito **no son un archivo histórico**. En modo real, se elimina el archivo de entrada únicamente después de completar las operaciones y verificar que el original no cambió durante el procesamiento. Si hay un problema, se conserva para reintentar.
@@ -96,19 +96,19 @@ destino_jpg_2 = C:\Ejemplo\JPG_Producto
 
 1. Verifica que el contenido sea realmente JPEG.
 2. Lee el código completo y el estado de anulación del nombre del JPG, sin analizar el texto ni las diagonales de la imagen. Si el nombre es desconocido o ambiguo, conserva el archivo en tránsito.
-3. Inspecciona todas las rutas JPG para ese producto antes de escribir. Normaliza una coincidencia histórica; si hay varias en un destino, bloquea la distribución de ese archivo.
-4. Copia los bytes originales con el nombre estandarizado. Si la ficha recibida está marcada como eliminada, reemplaza la versión vigente o anulada con el JPG recibido y el sufijo `_eliminado.jpg`; si no había una versión previa, también lo distribuye.
+3. Inspecciona todas las rutas JPG para ese producto antes de escribir. Si hay una coincidencia histórica vigente, conserva su nombre exacto; si hay varias en un destino, bloquea la distribución de ese archivo.
+4. Copia los bytes originales en el nombre existente si está vigente, o con el nombre estandarizado si es nuevo. Si la ficha recibida está marcada como eliminada, reemplaza la versión vigente o anulada con el JPG recibido y el sufijo `_eliminado.jpg`; si no había una versión previa, también lo distribuye.
 5. Si el contenido ya es idéntico, evita una copia innecesaria. No modifica la resolución, calidad ni compresión del JPG.
 
 ### Sofía
 
 1. Abre el PDF y recorre todas las páginas.
-2. Busca el código principal en la parte superior derecha, en texto rojo de tamaño suficiente. No usa el nombre del PDF ni el número de página como código.
+2. Busca el código principal en la parte superior derecha, en texto rojo de tamaño suficiente. No usa el nombre del PDF ni el número de página como código. También reconoce la indicación de taller externo en el encabezado, inmediatamente debajo del código.
 3. Detecta una línea diagonal que atraviesa la página, primero a partir de líneas/anotaciones del PDF y, como respaldo, por análisis de la diagonal roja de la imagen. Si PyMuPDF produce un error al leer los vectores (por ejemplo, al combinar trazados), registra el fallo y utiliza la detección por imagen. Si tampoco puede analizar la imagen, el PDF se conserva en tránsito y no se modifican los destinos.
-4. Agrupa las páginas por el **código completo normalizado**, incluyendo color e identificación infantil si existen.
+4. Agrupa las páginas por el **código completo normalizado**, incluyendo color, identificación infantil y taller externo si existen.
 5. Decide qué páginas convertir y cuáles representan anulaciones, de acuerdo con la sección 6.
 6. Renderiza y valida los JPG de las páginas vigentes en una carpeta temporal. Por defecto, el lado mayor es de 2048 píxeles, manteniendo la proporción, con calidad JPEG 95, perfil sRGB y sin submuestreo de color.
-7. Inspecciona los nombres de todos los destinos JPG para los productos de ese PDF. Si existe una coincidencia antigua, prepara su normalización; si hay un conflicto, detiene el PDF antes de copiarlo o modificar JPG en cualquier destino.
+7. Inspecciona los nombres de todos los destinos JPG para los productos de ese PDF. Si existe una coincidencia antigua vigente, prepara su actualización sin renombrarla; si hay un conflicto, detiene el PDF antes de copiarlo o modificar JPG en cualquier destino.
 8. Copia el PDF íntegro (todas las páginas, incluidas las tachadas) a todos los destinos PDF.
 9. Ejecuta las actualizaciones, renombrados y anulaciones de los JPG previstos.
 
@@ -123,45 +123,55 @@ Si una escritura falla en mitad del proceso, es posible que algunos destinos ya 
 ### Optimizaciones de rendimiento
 
 - **Detección de tachados:** utiliza la representación ligera de los trazados de PyMuPDF (`get_cdrawings`), conserva la matriz de rotación una vez por página y descarta trazos cortos antes de comprobar los candidatos con la misma geometría del detector anterior. Si la lectura vectorial falla, continúa usando el mismo respaldo por imagen.
-- **Búsqueda de JPG:** un índice temporal en memoria reutiliza las identidades normalizadas durante el lote. Antes de cada búsqueda se enumeran los nombres reales del destino con `os.scandir`; solo se interpretan nombres nuevos o modificados y se eliminan las entradas que desaparecieron. Esto permite detectar cambios externos sin depender del mtime del directorio (que puede ser impreciso en SMB). Se conservan las verificaciones de coincidencias múltiples, nombres ambiguos y archivos regulares. El índice no se guarda en disco y retiene hasta ocho carpetas y 100.000 nombres, descartando los menos utilizados si supera el límite.
+- **Búsqueda de JPG:** un índice temporal en memoria reutiliza las identidades normalizadas durante el lote. Antes de cada búsqueda se enumeran los nombres reales del destino con `os.scandir`; solo se interpretan nombres nuevos o modificados y se eliminan las entradas que desaparecieron. Esto permite detectar cambios externos sin depender del mtime del directorio (que puede ser impreciso en SMB). Se conservan las verificaciones de coincidencias múltiples, nombres ambiguos y archivos regulares. El índice distingue las reglas de Belén y Sofía aunque compartan un destino. No se guarda en disco y retiene hasta ocho combinaciones de carpeta/persona y 100.000 nombres, descartando los menos utilizados si supera el límite.
 - **Integridad:** se calcula una vez la huella SHA-256 de cada JPG que se distribuye y se reutiliza en sus destinos. Belén reutiliza la huella de la copia temporal del archivo recibido. Se mantienen las verificaciones del origen, de los temporales escritos y de cada copia final.
 - **Medición:** el log informa tiempos por etapa y por archivo, además del total del lote. Esto permite identificar si el costo principal es la lectura de PDF, la búsqueda en red o la escritura.
 
-No se modifican las reglas de códigos, la resolución, la calidad JPEG ni el orden cronológico. No se utiliza paralelismo ni se incorporan dependencias nuevas.
+Las optimizaciones de rendimiento no modifican la resolución, la calidad JPEG ni el orden cronológico. No se utiliza paralelismo ni se incorporan dependencias nuevas.
 
 ## 5. Códigos de producto y nombres de JPG (Belén y Sofía)
 
-Formato base: tres dígitos de producto, dos caracteres de modelo y dos de tela, con un cuarto bloque alfanumérico opcional de dos caracteres. Se mantienen los ceros iniciales.
+El código base incluye tres dígitos de producto, dos caracteres de modelo y dos de tela. Se conservan los ceros iniciales. El programa distingue la identidad del producto (para comparar), el nombre estándar (para archivos nuevos o anulados) y el nombre vigente histórico (que se conserva exactamente).
 
-Además, se admite un color `C=` seguido de caracteres alfanuméricos (sin longitud fija) y una identificación infantil `NIÑO`, `NIÑA` o `NIÑOS`. NIÑOS identifica el modelo infantil común, no se convierte en dos archivos separados. El reconocimiento ignora diferencias de mayúsculas/minúsculas y admite espacios alrededor del signo igual.
+### Color
 
-Si están los dos identificadores, el nombre siempre se ordena como **base + color + infantil**, aunque en el PDF o en el nombre del JPG aparezcan en el orden inverso. Ejemplos ficticios:
+- **Belén:** el color es obligatorio, alfanumérico y sin longitud fija. Reconoce un código limpio o los prefijos `C=`, `c=`, `C-`, `c-`. Las cinco formas son equivalentes. Para archivos nuevos o anulados, el código de color se escribe limpio, sin prefijo.
+- **Sofía:** reconoce `C=`, `c=`, `C-`, `c-` y genera la forma `C=` si hay color explícito. Puede no haber color. Se mantiene la compatibilidad con el cuarto bloque opcional alfanumérico de dos caracteres; ese bloque sin prefijo no se equipara automáticamente con un color explícito.
+- Se admiten espacios alrededor del separador de color. Si Belén omite el color o lo presenta como una marca indistinguible de `N` o `TE`, se detiene ese archivo para revisión.
 
-| Código leído del PDF o nombre de entrada del JPG sin extensión | Nombre de JPG |
-| --- | --- |
-| `123 a1 zz` | `123 A1 ZZ.jpg` |
-| `123 A1 ZZ 04` | `123 A1 ZZ 04.jpg` |
-| `123 A1 ZZ c=007` | `123 A1 ZZ C=007.jpg` |
-| `123 A1 ZZ Niño` | `123 A1 ZZ NIÑO.jpg` |
-| `123 A1 ZZ niñas` | No admitido (la identificación común es NIÑOS) |
-| `123 A1 ZZ Niños c=ABC123` | `123 A1 ZZ C=ABC123 NIÑOS.jpg` |
+### Identificación infantil y taller externo
 
-Solo se acepta un color y una identificación infantil por código. Si el código no se identifica inequívocamente o tiene un formato desconocido, se registra un error y se conserva el archivo de entrada. Para Sofía, se usa la capa de texto del PDF: no hay OCR de páginas que contengan únicamente imágenes o texto convertido en curvas. Para Belén, se usa el nombre del JPG (sin extensión), incluida la marca de anulación si existe.
+- `NIÑO`, `NIÑA`, `NIÑOS` y `N`, en cualquier combinación de mayúsculas y minúsculas, representan una única identidad infantil y se escriben `N` en el estándar. No se generan dos fichas separadas por sexo.
+- `TE`, `TALLER EXTERNO` y `PARA TALLER EXTERNO`, sin distinguir mayúsculas y minúsculas, se escriben `TALLER EXTERNO`. Belén lo indica en el nombre del JPG; Sofía puede tenerlo en la línea del código o en texto muy próximo e inmediatamente debajo de él en la zona superior derecha. Una mención distante dentro del cuerpo de la ficha no se considera una etiqueta.
+- Se admite como máximo un color y una marca de cada tipo en el código. Para archivos nuevos, el orden es **base + color + N + TALLER EXTERNO**, con `_eliminado` al final cuando corresponda.
 
-### Compatibilidad con JPG históricos
+Ejemplos ficticios (si el JPG aún no existe):
 
-No se realiza un renombrado masivo. **Solo se revisan y normalizan coincidencias de los códigos presentes en el PDF de Sofía o en el JPG que Belén acaba de entregar**, y solo en los destinos JPG correspondientes.
+| Código leído | JPG nuevo de Belén | JPG nuevo de Sofía |
+| --- | --- | --- |
+| `123 A1 ZZ c=007` | `123 A1 ZZ 007.jpg` | `123 A1 ZZ C=007.jpg` |
+| `123 A1 ZZ C-KD Niños TE` | `123 A1 ZZ KD N TALLER EXTERNO.jpg` | `123 A1 ZZ C=KD N TALLER EXTERNO.jpg` |
+| `123 A1 ZZ KD Niño Taller Externo` | `123 A1 ZZ KD N TALLER EXTERNO.jpg` | El bloque sin prefijo no se equipara con C=KD |
+| `123 A1 ZZ Niña` | No admitido sin color | `123 A1 ZZ N.jpg` |
+| `123 A1 ZZ 04` | `123 A1 ZZ 04.jpg` | `123 A1 ZZ 04.jpg` (cuarto bloque previo) |
 
-Al comparar nombres antiguos, se ignoran las diferencias de caja, espacios, guiones y guiones bajos utilizados como separadores; se aceptan las extensiones JPG/JPEG y `eliminado` al final con separador (espacio, guion o guion bajo). La salida siempre usa `.jpg` y, cuando corresponde, `_eliminado.jpg`.
+Para Sofía no hay OCR de páginas que contengan exclusivamente imágenes o texto convertido en curvas: se usa la capa de texto del PDF. Las etiquetas no reconocibles o los códigos que no pueden identificarse inequívocamente requieren revisión del archivo en tránsito.
 
-Por ejemplo, `123 A1 ZZ niños c=007.JPG` se actualizará como `123 A1 ZZ C=007 NIÑOS.jpg`. Un JPG ya anulado llamado `123 A1 ZZ Niño eliminado.jpg` se normalizará como `123 A1 ZZ NIÑO_eliminado.jpg` si el PDF vuelve a incluirlo tachado, sin convertir esa página.
+### Compatibilidad con JPG históricos: proteger los nombres vigentes
 
-El programa no considera iguales un producto sin color, uno con color distinto o uno con identificación infantil diferente.
+No se realiza un renombrado masivo. **Solo se revisan las coincidencias de los códigos presentes en el archivo que acaba de ingresar, en sus destinos correspondientes.**
 
-- Una coincidencia: se conserva su contenido al corregir el nombre y, si hay un nuevo JPG (página válida de Sofía o imagen recibida de Belén), se sustituye por ese JPG.
-- Varias coincidencias del mismo código dentro de un destino: error `CONFLICTO JPG`; no se modifica ningún destino de ese archivo de entrada y se conserva en tránsito. Dos archivos en dos destinos diferentes son normales.
-- Si el texto `eliminado` aparece pegado al color y admite dos interpretaciones (parte del color o marca de anulación), se registra `NOMBRE JPG AMBIGUO`. Se requiere revisar el nombre manualmente.
-- No se reactivan prendas anuladas: si la única coincidencia está anulada y llega una página vigente o un JPG sin marca de anulación, se registra un conflicto para revisión.
+Al comparar nombres antiguos, se ignoran diferencias de caja y separadores (espacios, guiones, guiones bajos), y se reconocen las extensiones JPG/JPEG y las variantes de `eliminado`. El índice considera la regla de color específica de la persona.
+
+- **Una coincidencia vigente:** actualizar los bytes utilizando exactamente el nombre que existe en ese destino, incluidas mayúsculas, minúsculas, extensión, prefijo de color e identificadores antiguos. No se renombra, para no afectar los procesos que dependen de ese nombre. Otro destino sin coincidencia puede recibir el nombre nuevo estandarizado.
+- **Ninguna coincidencia:** crear el nombre estándar si corresponde a una imagen nueva. Una anulación de Sofía sin JPG previo solo genera un aviso.
+- **Una coincidencia que se anula o ya está anulada:** se puede renombrar a la forma estándar con `_eliminado.jpg`. Belén reemplaza el contenido con su JPG recibido; Sofía conserva el contenido del JPG anterior.
+- **Varias coincidencias dentro de un mismo destino:** error `CONFLICTO JPG` y archivo de entrada conservado, sin modificar ningún destino de ese archivo. Al unificar NIÑO y NIÑA en N, pueden surgir nuevas coincidencias múltiples; no se elige una automáticamente.
+- Si `eliminado` aparece pegado al color y admite dos interpretaciones, se registra `NOMBRE JPG AMBIGUO` y se requiere revisión.
+- La identidad comprende el color (según las reglas de cada persona), la marca infantil y taller externo. No se sobrescriben colores diferentes, fichas con/sin N o fichas con/sin taller externo.
+- No se reactivan prendas anuladas. Una ficha vigente con una única coincidencia anulada produce un error para revisión.
+
+Ejemplos ficticios: `123 A1 ZZ c-KD Niña - Taller externo.JPG` puede mantenerse exactamente así cuando llega una ficha equivalente de Belén. Si el mismo producto no existe en otro destino, se crea allí `123 A1 ZZ KD N TALLER EXTERNO.jpg`. Si luego se anula, se renombra a `123 A1 ZZ KD N TALLER EXTERNO_eliminado.jpg`.
 
 ## 6. Páginas tachadas y actualizaciones (Sofía)
 
@@ -174,13 +184,13 @@ El programa no considera iguales un producto sin color, uno con color distinto o
 | Más de una página vigente del mismo código | Error; conservar el PDF en tránsito para revisión. |
 | Una anulación sin JPG previo | Registrar un aviso; no fabricar una imagen tachada. |
 
-Ejemplo ficticio: si `123 A1 ZZ C=007 NIÑOS` está tachado y `123 A1 ZZ C=123 NIÑOS` está vigente, el JPG previo se renombra a `123 A1 ZZ C=007 NIÑOS_eliminado.jpg` y se genera `123 A1 ZZ C=123 NIÑOS.jpg`.
+Ejemplo ficticio: si `123 A1 ZZ C=007 N` está tachado y `123 A1 ZZ C=123 N` está vigente, el JPG previo se renombra a `123 A1 ZZ C=007 N_eliminado.jpg` y se genera `123 A1 ZZ C=123 N.jpg`.
 
 El PDF completo siempre conserva las páginas tachadas.
 
 ### Anulaciones en JPG de Belén
 
-Belén indica la anulación en el nombre del archivo (por ejemplo, `123 A1 ZZ c=007 niño eliminado.JPG`). Se copia esa imagen sin recomprimirla como `123 A1 ZZ C=007 NIÑO_eliminado.jpg`, haya o no una versión previa. Si hay una única versión vigente o anulada con el mismo código completo, se normaliza y se reemplaza por la imagen recibida. Si existen varias coincidencias, se conserva el original en tránsito y no se modifica ningún destino. La detección de diagonales de Sofía no se aplica a los JPG de Belén.
+Belén indica la anulación en el nombre del archivo (por ejemplo, `123 A1 ZZ c=007 niño eliminado.JPG`). Se copia esa imagen sin recomprimirla como `123 A1 ZZ 007 N_eliminado.jpg`, haya o no una versión previa. Si hay una única versión vigente o anulada con el mismo código completo, se normaliza y se reemplaza por la imagen recibida. Si existen varias coincidencias, se conserva el original en tránsito y no se modifica ningún destino. La detección de diagonales de Sofía no se aplica a los JPG de Belén.
 
 ## 7. Instalación y primer uso en Windows
 
@@ -253,6 +263,7 @@ El historial diario está en `Logs\Historial_AAAA-MM-DD.txt`, junto al INI selec
 | `SIMULAR` | Acción prevista, sin modificar archivos. |
 | `TIEMPO` | Duración de cada etapa (incluidas aquellas en las que ocurre un error), de cada archivo y del lote completo. |
 | `COPIAR`, `ACTUALIZAR`, `RENOMBRAR` | Operación de distribución o corrección de nombre. |
+| `NOMBRE HISTORICO CONSERVADO` | Se actualiza con el nombre vigente exacto, sin modificarlo. |
 | `SIN CAMBIOS` | La copia ya tiene el mismo contenido. |
 | `TRANSITO ELIMINADO` | Se completaron todas las operaciones del archivo. |
 | `PENDIENTE` | Archivo aún inestable; volver a ejecutar. |
@@ -289,8 +300,8 @@ Dentro de `Distribuidor_Fichas.py`, las funciones se organizan por responsabilid
 | Configuración | `cargar_config`, `expandir_rutas`, `verificar_destinos` | Convierten el INI en rutas concretas y comprueban la estructura. |
 | Distribución | `procesar`, `snapshot`, `verificar_origen`, `copiar_seguro`, `huella` | Coordinan las operaciones, protegen el archivo de entrada y verifican copias. |
 | PDF | `analizar_pdf`, `codigo_pagina`, `detectar_tachado`, `diagonal_vectorial`, `diagonal_roja_raster`, `render_jpg` | Identifican los códigos, determinan tachados, agrupan páginas y generan JPG. |
-| Nombres de Belén y Sofía | `normalizar_codigo`, `identidades_jpg`, `identificar_jpg_entrada` | Estandarizan códigos, reconocen nombres históricos y leen el código y el estado de un JPG de entrada de Belén. |
-| Plan de JPG | `IndiceJPG`, `planificar_jpgs`, `aplicar_plan_jpgs`, `renombrar_jpg` | Indexan nombres sin persistir datos, revisan coincidencias antes de escribir, detectan conflictos y ejecutan renombrados/actualizaciones reutilizando huellas. |
+| Nombres de Belén y Sofía | `normalizar_codigo`, `identidades_jpg`, `identificar_jpg_entrada` | Interpretan códigos según la persona, generan la identidad estándar y reconocen el estado de un JPG de entrada. |
+| Plan de JPG | `IndiceJPG`, `planificar_jpgs`, `aplicar_plan_jpgs`, `renombrar_jpg` | Indexan nombres sin persistir datos, revisan coincidencias antes de escribir, detectan conflictos, preservan nombres vigentes y normalizan solo nuevos/anulados, reutilizando huellas. |
 | JPG de Belén | `verificar_jpg` | Comprueba que el original sea JPEG, sin modificar su contenido. |
 
 El recorrido principal es:

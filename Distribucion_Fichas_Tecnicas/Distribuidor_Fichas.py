@@ -16,8 +16,10 @@ from collections import defaultdict, OrderedDict
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
-CODIGO_BASE = re.compile(r"(?P<base>[0-9]{3} [A-Z0-9]{2} [A-Z0-9]{2}(?: [A-Z0-9]{2}(?= |$))?)(?= |$)")
-SUFIJO_CODIGO = re.compile(r" +(?:C *= *([A-Z0-9]+)|(NIÑOS|NIÑO|NIÑA))(?= |$)")
+CODIGO_BASE = re.compile(r"[0-9]{3} [A-Z0-9]{2} [A-Z0-9]{2}(?= |$)")
+COLOR_EXPLICITO = re.compile(r"C=([A-Z0-9]+)")
+INFANTIL = {"NIÑO", "NIÑA", "NIÑOS", "N"}
+TALLER_EXTERNO = {"TE", "TALLER EXTERNO", "PARA TALLER EXTERNO", "PARA TE"}
 NOMBRE_INI = "configuracion_distribucion_fichas.ini"
 LOG = logging.getLogger("distribuidor")
 
@@ -212,48 +214,79 @@ def copiar_seguro(src, dst, aplicar, digest=None):
             tmp.unlink()
 
 
-def normalizar_codigo(texto, historico=False):
-    """Código completo, no solo producto-modelo-tela. None si no es reconocible."""
+def normalizar_codigo(texto, historico=False, usuario="SOFIA"):
+    """Identidad y nombre estándar según la persona; no renombra JPG vigentes."""
     texto = unicodedata.normalize("NFC", texto).upper()
+    # Unificar C= y C- ANTES de interpretar los guiones de nombres históricos.
+    texto = re.sub(r"(?<![A-Z0-9])C\s*[=-]\s*([A-Z0-9]+)", r"C=\1", texto)
     if historico:
-        # Los JPG anteriores pueden utilizar guiones o guiones bajos como separadores.
         texto = re.sub(r"[_-]+", " ", texto)
     texto = " ".join(texto.split())
     base = CODIGO_BASE.match(texto)
     if not base:
         return None
-    color = infantil = None
-    pos = base.end()
-    while pos < len(texto):
-        sufijo = SUFIJO_CODIGO.match(texto, pos)
-        if not sufijo:
-            return None
-        if sufijo.group(1):
+    partes = texto[base.end():].split()
+    cuarto = color = None
+    infantil = taller = False
+    i = 0
+    while i < len(partes):
+        token = partes[i]
+        marca = COLOR_EXPLICITO.fullmatch(token)
+        if marca:
             if color is not None:
                 return None
-            color = sufijo.group(1)
-        else:
-            if infantil is not None:
+            color = marca.group(1)
+        elif token in INFANTIL:
+            if infantil:
                 return None
-            infantil = sufijo.group(2)
-        pos = sufijo.end()
-    return base.group("base") + (" C=" + color if color else "") + (" " + infantil if infantil else "")
+            infantil = True
+        elif token == "TE" or partes[i:i+2] == ["TALLER", "EXTERNO"] or partes[i:i+3] == ["PARA", "TALLER", "EXTERNO"] or partes[i:i+2] == ["PARA", "TE"]:
+            if taller:
+                return None
+            taller = True
+            if token == "TALLER" or partes[i:i+2] == ["PARA", "TE"]:
+                i += 1
+            elif token == "PARA":
+                i += 2
+        elif usuario == "BELEN" and color is None and re.fullmatch(r"[A-Z0-9]+", token):
+            # Para Belén el bloque adicional es el color, con o sin prefijo.
+            color = token
+        elif usuario == "SOFIA" and i == 0 and re.fullmatch(r"[A-Z0-9]{2}", token):
+            # Compatibilidad con las fichas anteriores de cuatro bloques:
+            # un cuarto bloque sin prefijo no se equipara con C=.
+            cuarto = token
+        else:
+            return None
+        i += 1
+    if usuario == "BELEN" and (color is None or color in {"N", "TE"}):
+        # Sin color, o color limpio indistinguible de una marca reservada.
+        return None
+    nombre = base.group()
+    if cuarto:
+        nombre += " " + cuarto
+    if color:
+        nombre += (" " if usuario == "BELEN" else " C=") + color
+    if infantil:
+        nombre += " N"
+    if taller:
+        nombre += " TALLER EXTERNO"
+    return nombre
 
 
-def identidades_jpg(nombre):
-    """Posibles (código, anulado) de un nombre JPG. No adivinar ambigüedades."""
+def identidades_jpg(nombre, usuario="SOFIA"):
+    """Posibles (código, anulado) de un JPG según su regla de color."""
     texto = unicodedata.normalize("NFC", nombre).upper().strip()
     separado = re.search(r"[ _-]+ELIMINADO$", texto)
     if separado:
-        codigo = normalizar_codigo(texto[:separado.start()], historico=True)
+        codigo = normalizar_codigo(texto[:separado.start()], historico=True, usuario=usuario)
         return [(codigo, True)] if codigo else []
     resultados = []
-    codigo = normalizar_codigo(texto, historico=True)
+    codigo = normalizar_codigo(texto, historico=True, usuario=usuario)
     if codigo:
         resultados.append((codigo, False))
-    # Sin separador es ambiguo si ELIMINADO puede ser parte del código de color.
+    # Sin separador es ambiguo si ELIMINADO puede ser parte del color.
     if texto.endswith("ELIMINADO"):
-        codigo = normalizar_codigo(texto[:-len("ELIMINADO")], historico=True)
+        codigo = normalizar_codigo(texto[:-len("ELIMINADO")], historico=True, usuario=usuario)
         if codigo:
             resultados.append((codigo, True))
     return resultados
@@ -261,7 +294,7 @@ def identidades_jpg(nombre):
 
 def identificar_jpg_entrada(src):
     """Belén indica el código y la anulación en el nombre del archivo."""
-    identidades = identidades_jpg(src.stem)
+    identidades = identidades_jpg(src.stem, usuario="BELEN")
     if len(identidades) != 1:
         motivo = "NOMBRE JPG DE ENTRADA AMBIGUO" if identidades else "CODIGO JPG DE ENTRADA NO RECONOCIDO"
         raise ValueError(motivo + " | " + str(src))
@@ -275,8 +308,9 @@ class IndiceJPG:
         self.max_carpetas = max_carpetas
         self.max_nombres = max_nombres
 
-    def buscar(self, carpeta, codigos):
-        clave = os.path.normcase(os.path.abspath(str(carpeta)))
+    def buscar(self, carpeta, codigos, usuario="SOFIA"):
+        # Los mismos nombres pueden tener identidades distintas para cada persona.
+        clave = (os.path.normcase(os.path.abspath(str(carpeta))), usuario)
         # Enumerar nombres con scandir es barato y evita depender de la fecha
         # de modificación del directorio (puede ser imprecisa por red/SMB).
         # Solo se vuelve a interpretar un nombre si es nuevo o ha cambiado.
@@ -290,7 +324,7 @@ class IndiceJPG:
                 if not entradas_codigo:
                     del por_codigo[codigo]
         for nombre in actuales - por_nombre.keys():
-            identidades = identidades_jpg(Path(nombre).stem)
+            identidades = identidades_jpg(Path(nombre).stem, usuario=usuario)
             por_nombre[nombre] = identidades
             for codigo, anulado in identidades:
                 por_codigo[codigo].add((nombre, anulado))
@@ -322,7 +356,7 @@ def planificar_jpgs(destinos, vigentes, anulaciones, usuario="SOFIA", indice=Non
     if indice is None:
         indice = IndiceJPG()
     for carpeta in destinos:
-        encontrados = indice.buscar(carpeta, codigos)
+        encontrados = indice.buscar(carpeta, codigos, usuario=usuario)
         for codigo in sorted(codigos):
             coincidencias = encontrados[codigo]
             if len(coincidencias) > 1:
@@ -334,7 +368,11 @@ def planificar_jpgs(destinos, vigentes, anulaciones, usuario="SOFIA", indice=Non
                 # No hay reactivación de prendas anuladas en este proceso.
                 mensaje = "PRODUCTO ANULADO CON JPG VIGENTE" if usuario == "BELEN" else "PRODUCTO ANULADO CON PAGINA VIGENTE"
                 raise ValueError(mensaje + " | " + str(previo))
-            objetivo = carpeta / (codigo + (".jpg" if vigente else "_eliminado.jpg"))
+            estandar = carpeta / (codigo + (".jpg" if vigente else "_eliminado.jpg"))
+            # Los procesos existentes dependen del nombre histórico vigente.
+            objetivo = previo if vigente and previo is not None else estandar
+            if vigente and previo is not None and previo.name != estandar.name:
+                LOG.info("NOMBRE HISTORICO CONSERVADO | %s", previo)
             # Si el nombre objetivo existe con otra identidad o tipo, no sobrescribir.
             if objetivo.exists() and (previo is None or not objetivo.samefile(previo)):
                 raise ValueError("DESTINO JPG OCUPADO | " + str(objetivo))
@@ -406,19 +444,25 @@ def dependencias():
 
 def codigo_pagina(page, fitz):
     w, h = page.rect.width, page.rect.height
-    candidates = set()
+    matriz = page.rotation_matrix
+    candidatos = []
+    etiquetas = []
     for block in page.get_text("dict", flags=fitz.TEXTFLAGS_TEXT).get("blocks", []):
         for line in block.get("lines", []):
             spans = line.get("spans", [])
             if not spans:
                 continue
-            bbox = fitz.Rect(line["bbox"]) * page.rotation_matrix
-            if bbox.x0 < w * .48 or bbox.y0 > h * .24:
+            bbox = fitz.Rect(line["bbox"]) * matriz
+            if bbox.x0 < w * .48 or bbox.y0 > h * .30:
                 continue
-            codigo = normalizar_codigo("".join(s["text"] for s in spans))
+            textos = ("".join(s["text"] for s in spans), " ".join(s["text"] for s in spans))
+            if any(" ".join(t.upper().split()) in TALLER_EXTERNO for t in textos):
+                etiquetas.append(bbox)
+            if bbox.y0 > h * .24:
+                continue
+            codigo = normalizar_codigo(textos[0])
             if codigo is None:
-                # Corel puede separar el código en varios spans o agregar texto vacío.
-                codigo = normalizar_codigo(" ".join(s["text"] for s in spans))
+                codigo = normalizar_codigo(textos[1])
             if codigo is None:
                 continue
             if not any(s["size"] >= h * .018 for s in spans):
@@ -430,7 +474,19 @@ def codigo_pagina(page, fitz):
                 if r >= 120 and r - g >= 50 and r - b >= 50:
                     red = True
             if red:
-                candidates.add(codigo)
+                candidatos.append((codigo, bbox))
+    # Solo una etiqueta próxima y por debajo del encabezado pertenece a la
+    # ficha, no una mención cualquiera de taller en el cuerpo del documento.
+    candidates = set()
+    for codigo, bbox in candidatos:
+        for etiqueta in etiquetas:
+            debajo = etiqueta.y0 >= bbox.y0 + bbox.height * .40 and -h*.012 <= etiqueta.y0-bbox.y1 <= h*.06
+            alineada = min(bbox.x1, etiqueta.x1) > max(bbox.x0, etiqueta.x0) or abs(etiqueta.x0-bbox.x0) <= w*.04
+            if debajo and alineada:
+                if not codigo.endswith(" TALLER EXTERNO"):
+                    codigo += " TALLER EXTERNO"
+                break
+        candidates.add(codigo)
     if len(candidates) != 1:
         raise ValueError("Código principal no identificado de forma única (página {}): {}".format(
             page.number + 1, ", ".join(sorted(candidates)) or "sin candidato"))
